@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Ya viene",
+    "slug": "ya-viene",
+    "version": "0.2.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "mx.yaviene.app",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "package": "mx.yaviene.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1c3fc4",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ],
+      "versionCode": 3
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Se usa para compartir la posición del camión mientras viajas.",
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ]
+    ]
+  }
+}

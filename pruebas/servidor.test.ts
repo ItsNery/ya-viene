@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+test('servidor: agrupa, reporta, caduca y protege', async () => {
+  const db = new PGlite();
+  await db.exec('create role anon; create role authenticated;');
+  const sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');
+  await db.exec(sql); await db.exec(sql);
+  await db.exec('set role anon');
+  const sube = (n: number, s: number, m: number, l = 1) => db.query('select public.compartir($1,$2,$3,$4)', [id(n), l, s, m]);
+  const ver = async () => (await db.query<any>('select * from public.camiones() order by linea, sentido, metros')).rows;
+  await sube(1, 1, 1000); await sube(2, 1, 1100); await sube(3, 1, 3000); await sube(4, 0, 1050); await sube(5, 1, 1050, 3);
+  await db.query('select public.reportar($1,$2,$3)', [id(1), 'lleno', 2]);
+  let c = await ver();
+  assert.deepEqual(c.map((x) => [x.sentido, x.personas]), [[0, 1], [1, 2], [1, 1], [1, 1]]);
+  assert.equal(c[1].reportes.lleno.valor, 2); assert.equal(c[1].velocidad, null);
+  assert.ok(!JSON.stringify(c).includes(id(1)), 'no filtra el id del viaje');
+  await assert.rejects(db.query('select * from public.viajes'));
+  await assert.rejects(sube(9, 5, 10));
+  await db.exec("reset role; update public.reportes set hora = now() - interval '11 minutes'; update public.viajes set inicio = now() - interval '200 seconds', metros_inicio = 2000 where metros = 3000; set role anon");
+  c = await ver();
+  assert.deepEqual(c[1].reportes, {}); assert.ok(Math.abs(c[2].velocidad - 5) < 0.1);
+  await db.query('select public.bajar($1)', [id(3)]);
+  await db.exec("reset role; update public.viajes set visto = now() - interval '2 minutes' where sentido = 0 or linea = 3; set role anon");
+  assert.equal((await ver()).length, 1);
+});

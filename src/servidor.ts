@@ -1,0 +1,36 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Camion } from './linea';
+
+type Conexion = { url: string; clave: string };
+const fija = { url: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '', clave: process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '' };
+
+export async function conexion(): Promise<Conexion | null> {
+  if (fija.url && fija.clave) return fija;
+  const s = await AsyncStorage.getItem('conexion');
+  return s ? JSON.parse(s) : null;
+}
+export const guardarConexion = (c: Conexion) => AsyncStorage.setItem('conexion', JSON.stringify(c));
+
+async function rpc(nombre: string, datos: object = {}, con?: Conexion) {
+  const c = con ?? (await conexion());
+  if (!c) throw new Error('Falta conectar el servidor');
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), 10000);
+  try {
+    const r = await fetch(`${c.url}/rest/v1/rpc/${nombre}`, {
+      method: 'POST',
+      headers: { apikey: c.clave, 'Content-Type': 'application/json' },
+      body: JSON.stringify(datos),
+      signal: corte.signal,
+    });
+    if (!r.ok) throw new Error(`El servidor respondió ${r.status}`);
+    const t = await r.text();
+    return t ? JSON.parse(t) : null;
+  } finally {
+    clearTimeout(reloj);
+  }
+}
+export const camiones = (con?: Conexion): Promise<Camion[]> => rpc('camiones', {}, con);
+export const compartir = (viaje: string, linea: number, sentido: number, metros: number) => rpc('compartir', { p_viaje: viaje, p_linea: linea, p_sentido: sentido, p_metros: metros });
+export const reportar = (viaje: string, tipo: string, valor: number) => rpc('reportar', { p_viaje: viaje, p_tipo: tipo, p_valor: valor });
+export const bajar = (viaje: string) => rpc('bajar', { p_viaje: viaje });

@@ -1,0 +1,84 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Crypto from 'expo-crypto';
+import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
+import { PermissionsAndroid, Platform } from 'react-native';
+import { decidir, type Lectura, type Viaje } from './linea';
+import { sentido, type Candidata } from './red';
+import * as servidor from './servidor';
+
+const TAREA = 'compartir-camion';
+export type Estado = { viaje: Viaje; metros: number; enviado: number | null; fin: null | 'llegaste' | 'saliste' | 'bajaste' };
+
+export async function leer(): Promise<Estado | null> {
+  const s = await AsyncStorage.getItem('viaje2');
+  return s ? JSON.parse(s) : null;
+}
+const guardar = (e: Estado) => AsyncStorage.setItem('viaje2', JSON.stringify(e));
+export const olvidar = () => AsyncStorage.removeItem('viaje2');
+
+async function apagar() {
+  if (await Location.hasStartedLocationUpdatesAsync(TAREA)) await Location.stopLocationUpdatesAsync(TAREA);
+}
+
+export async function terminar(e: Estado, motivo: NonNullable<Estado['fin']>) {
+  await guardar({ ...e, fin: motivo });
+  await apagar();
+  await servidor.bajar(e.viaje.id).catch(() => {}); // si no hay señal, el servidor lo oculta a los 90 s
+}
+
+// Corre también con la pantalla apagada. Se define al cargar la app, como pide TaskManager.
+TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA, async ({ data, error }) => {
+  const l = data?.locations?.at(-1);
+  if (error || !l) return;
+  const e = await leer();
+  if (!e || e.fin) return apagar();
+  const d = decidir(e.viaje, { punto: [l.coords.latitude, l.coords.longitude], precision: l.coords.accuracy, hora: l.timestamp }, sentido(e.viaje.linea, e.viaje.sentido));
+  if (d.tipo === 'terminar') return terminar(e, d.motivo);
+  if (d.tipo === 'enviar') {
+    e.metros = d.metros;
+    try {
+      await servidor.compartir(e.viaje.id, e.viaje.linea, e.viaje.sentido, d.metros);
+      e.enviado = Date.now();
+    } catch {} // sin señal: la siguiente lectura lo vuelve a intentar
+  }
+  const ahora = await leer(); // pudo bajarse mientras se enviaba
+  if (ahora?.viaje.id !== e.viaje.id || ahora.fin) return void servidor.bajar(e.viaje.id).catch(() => {});
+  await guardar(e);
+});
+
+/** Dónde está el teléfono, pidiendo permiso si hace falta. */
+export async function ubicar(): Promise<Lectura> {
+  if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Sin permiso de ubicación no se puede saber en qué camión vas.');
+  const l = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  return { punto: [l.coords.latitude, l.coords.longitude], precision: l.coords.accuracy, hora: l.timestamp };
+}
+
+export async function subir(c: Candidata): Promise<Estado> {
+  // Si lo niega igual se comparte; solo no verá el aviso fijo.
+  if (Platform.OS === 'android' && Number(Platform.Version) >= 33) await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS');
+  const e: Estado = {
+    viaje: { id: Crypto.randomUUID(), linea: c.s.linea, sentido: c.s.sentido, destino: c.destino.metros, parada: c.destino.nombre, max: c.metros, hora: Date.now(), fueraDesde: null },
+    metros: c.metros, enviado: null, fin: null,
+  };
+  await guardar(e);
+  try {
+    await Location.startLocationUpdatesAsync(TAREA, {
+      accuracy: Location.Accuracy.High,
+      timeInterval: 8000,
+      distanceInterval: 0,
+      pausesUpdatesAutomatically: false,
+      showsBackgroundLocationIndicator: true,
+      foregroundService: {
+        notificationTitle: 'Compartiendo tu camión',
+        notificationBody: 'Se apaga solo al llegar a tu destino.',
+        notificationColor: '#1c3fc4',
+        killServiceOnDestroy: true,
+      },
+    });
+  } catch (x) {
+    await olvidar();
+    throw x;
+  }
+  return e;
+}

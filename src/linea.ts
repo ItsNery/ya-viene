@@ -1,0 +1,86 @@
+// Geometría y decisiones. Sin dependencias de React Native, para poder probarlo.
+export type Punto = [lat: number, lon: number];
+export type Estacion = { nombre: string; lat: number; lon: number; metros: number };
+export type Sentido = { linea: number; sentido: 0 | 1; hacia: string; traza: Punto[]; acum: number[]; estaciones: Estacion[] };
+export type Camion = {
+  id: string; linea: number; sentido: 0 | 1; metros: number; hace: number; personas: number; velocidad: number | null;
+  reportes: Partial<Record<'lleno' | 'clima' | 'wifi', { valor: number; hace: number }>>;
+};
+
+const K = 111320, C = Math.cos((19.05 * Math.PI) / 180); // misma proyección que scripts/lineas.py
+const xy = (p: Punto): Punto => [p[1] * K * C, p[0] * K];
+export const distancia = (a: Punto, b: Punto) => { const p = xy(a), q = xy(b); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+
+export function acumular(traza: Punto[]): number[] {
+  const a = [0];
+  for (let i = 1; i < traza.length; i++) a.push(a[i - 1] + distancia(traza[i - 1], traza[i]));
+  return a;
+}
+
+/** Pega un punto del GPS al trazo, solo entre los metros `min` y `max`. */
+export function proyectar(p: Punto, traza: Punto[], acum: number[], min = 0, max = Infinity) {
+  let mejor = { metros: min, lejos: Infinity };
+  const q = xy(p);
+  for (let i = 1; i < traza.length; i++) {
+    const l = acum[i] - acum[i - 1];
+    if (!l || acum[i] < min || acum[i - 1] > max) continue;
+    const a = xy(traza[i - 1]), b = xy(traza[i]);
+    const dx = (b[0] - a[0]) / l, dy = (b[1] - a[1]) / l;
+    const libre = (q[0] - a[0]) * dx + (q[1] - a[1]) * dy;
+    const t = Math.min(l, max - acum[i - 1], Math.max(0, min - acum[i - 1], libre));
+    const lejos = Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+    if (lejos < mejor.lejos) mejor = { metros: acum[i - 1] + t, lejos };
+  }
+  return mejor;
+}
+
+/** Coordenada a cierta distancia del inicio del trazo. */
+export function puntoEn(s: Sentido, metros: number): Punto {
+  const i = Math.max(1, s.acum.findIndex((x) => x >= metros)), a = s.traza[i - 1], b = s.traza[i];
+  const t = (metros - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
+  return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+}
+
+export const VEL_BASE = 17 / 3.6; // m/s, supuesto inicial con paradas; hay que medirlo en viajes reales
+
+/** Segundos para que el camión llegue a ese punto; null si ya pasó. */
+export function llegada(c: Pick<Camion, 'metros' | 'hace' | 'velocidad'>, destino: number): number | null {
+  const falta = destino - c.metros;
+  if (falta < -60) return null;
+  const v = Math.min(12, Math.max(2.5, c.velocidad ?? VEL_BASE));
+  return Math.max(0, falta / v - c.hace);
+}
+
+export const minutos = (s: number) => (s < 60 ? 'Ya llega' : `${Math.round(s / 60)} min`);
+
+export function masCercana(metros: number, est: Estacion[]) {
+  return est.reduce((a, b) => (Math.abs(b.metros - metros) < Math.abs(a.metros - metros) ? b : a));
+}
+
+export type Viaje = {
+  id: string; linea: number; sentido: 0 | 1; destino: number; parada: string;
+  max: number; hora: number; // lo más lejos que ha llegado, y cuándo
+  fueraDesde: number | null;
+};
+export type Lectura = { punto: Punto; precision: number | null; hora: number };
+export type Decision = { tipo: 'enviar'; metros: number } | { tipo: 'ignorar' } | { tipo: 'terminar'; motivo: 'llegaste' | 'saliste' };
+
+export const tolerancia = (precision: number | null) => 80 + Math.min(precision ?? 0, 50);
+
+/** Qué hacer con cada lectura del GPS. Modifica el viaje. */
+export function decidir(v: Viaje, l: Lectura, s: Sentido): Decision {
+  if ((l.precision ?? 0) > 100) return { tipo: 'ignorar' };
+  // Solo busca cerca de donde iba: evita saltar a otra pasada del trazo y delata a quien va en sentido contrario.
+  const tope = v.max + 300 + (Math.max(0, l.hora - v.hora) / 1000) * 20;
+  const p = proyectar(l.punto, s.traza, s.acum, Math.max(0, v.max - 300), tope);
+  if (p.lejos > tolerancia(l.precision)) {
+    v.fueraDesde ??= l.hora;
+    return l.hora - v.fueraDesde > 180000 ? { tipo: 'terminar', motivo: 'saliste' } : { tipo: 'ignorar' };
+  }
+  v.fueraDesde = null;
+  if (p.metros > v.max) { v.max = p.metros; v.hora = l.hora; }
+  // Dentro de las terminales el trazo se dobla, por eso también cuenta estar junto a la parada en línea recta.
+  const falta = v.destino - p.metros;
+  const llego = falta < 60 || (falta < 300 && distancia(l.punto, puntoEn(s, v.destino)) < 60);
+  return llego ? { tipo: 'terminar', motivo: 'llegaste' } : { tipo: 'enviar', metros: p.metros };
+}
