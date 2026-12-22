@@ -2,15 +2,13 @@
 
 App colaborativa, no oficial, para las 4 líneas del RUTA de Puebla. Un teléfono comparte desde el camión y los demás lo ven venir.
 
-## Echarla a andar
-1. Crea un proyecto gratuito en supabase.com.
-2. En **SQL Editor**, pega todo `servidor/esquema.sql` y dale Run. Repítelo si vienes de la versión 0.1: borra los viajes en curso.
-3. Instala el APK, ábrelo y pega la dirección del proyecto y la **clave publicable** (nunca la secreta).
+## Instalarla
+Baja el APK más reciente de [Releases](https://github.com/ItsNery/ya-viene/releases/latest), o agrega `https://github.com/ItsNery/ya-viene` en Obtainium para recibir las actualizaciones. Ya viene conectada: no pide cuentas ni claves. Necesita Android 7 o posterior y un teléfono de 64 bits (arm64).
 
-Para que la app ya salga conectada, copia `.env.example` a `.env.local` con tus datos antes de compilar.
+## Usar tu propio servidor
+`.env` trae la dirección y la clave publicable del servidor de la app. Esa clave está hecha para ser pública: solo permite llamar a las funciones de `servidor/esquema.sql`. La clave secreta nunca va aquí.
 
-## Trazos de las líneas
-El repositorio todavía no incluye los KMZ ni `src/lineas.json`, porque falta confirmar los términos de uso de la fuente (ruta.puebla.gob.mx). Sin ellos no compila. Descárgalos, ponlos en `datos-fuente/` con los nombres que aparecen al inicio de `scripts/lineas.py` y corre `python3 scripts/lineas.py`.
+Para montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esquema.sql` en **SQL Editor** y pon tus datos en `.env.local`, que tiene prioridad y no se sube.
 
 ## Comandos
 - `npm install` y luego `npm run prueba` (lógica, datos y servidor) o `npm run tipos`.
@@ -33,3 +31,10 @@ Al servidor solo se manda a cuántos metros va el camión sobre qué línea y se
 - Los colores de las líneas son nuestros, no los oficiales.
 - Cualquiera con la clave puede mandar posiciones falsas. Antes de abrirla al público faltan límites por usuario.
 - Las versiones que se repartan deben ir firmadas siempre con la misma llave propia. La llave nunca va en el repositorio.
+
+## Licencia y datos
+El código es libre, bajo la [licencia MIT](LICENSE).
+
+Los trazos y paradas (`datos-fuente/` y `src/lineas.json`) vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y no están cubiertos por la licencia MIT. La página no indica condiciones de reutilización. `src/lineas.json` es una versión simplificada, con algunos nombres corregidos.
+
+Este proyecto no es oficial ni tiene relación con RUTA o el Gobierno de Puebla.

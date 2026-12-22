@@ -42,9 +42,4 @@ yarn-error.*
 
 # firma y conexión propias
 *.keystore
-.env
 .env.local
-
-# trazos de RUTA: pendientes de revisar sus términos de uso
-/datos-fuente/*.kmz
-/src/lineas.json
