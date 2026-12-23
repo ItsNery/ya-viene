@@ -83,7 +83,7 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos }: { medidos: M
   const en = viaje && !viaje.fin ? viaje : null, v = en?.viaje;
   const falta = en && v ? faltan(en.metros, v.destino, sentido(v.linea, v.sentido).estaciones) : 0;
   const mio = en && v && lista.filter((c) => c.linea === v.linea && c.sentido === v.sentido).sort((x, y) => Math.abs(x.metros - en.metros) - Math.abs(y.metros - en.metros))[0];
-  const pregunta = PREGUNTAS.find((p) => !resp.includes(p.tipo));
+  const pregunta = PREGUNTAS.find((p) => !resp.includes(p.tipo)), hayReportes = !!mio && PREGUNTAS.some((p) => mio.reportes[p.tipo]);
   const donde = (c: Camion) => porDonde(c.metros, sentido(c.linea, c.sentido).estaciones);
   const dura = `${Math.max(1, Math.round(duracion(tramos ?? [], medidos) / 60))} min`, faltaCamion = vienen[0] && t ? faltan(vienen[0].c.metros, t.sube.metros, sentido(t.linea, t.sentido).estaciones) : 0;
   const cerrado = !!t && !vienen[0] && !hayServicio(t.linea, ahora);
@@ -150,9 +150,10 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos }: { medidos: M
           {falta <= 2 && <Text style={s.aviso}>Prepárate, ya casi es tu parada.</Text>}
           <Text style={s.h2}>{en.enviado && ahora - en.enviado < 60000 ? 'Estás compartiendo este camión' : 'Buscando señal para compartir'}</Text>
           <Text style={s.suave}>Los demás ven el camión, nunca a ti. {v.avisa ? 'Puedes apagar la pantalla: te avisamos antes de tu parada.' : 'Puedes apagar la pantalla, pero sin permiso de notificaciones no te podemos avisar antes de tu parada.'}</Text>
-          <View style={s.corte}>{pregunta ? <><Text style={s.h2}>{pregunta.texto}</Text>
-            {pregunta.op.map((o, i) => <Boton key={o} t={o} off={ocupado || !en.enviado} onPress={() => hacer(async () => { await servidor.reportar(v.id, pregunta.tipo, i); setResp([...resp, pregunta.tipo]); })} />)}</>
-            : <><Text style={s.h2}>Listo, gracias</Text><Text style={s.txt}>Esto ven los que esperan más adelante:</Text>{mio && <Etiquetas c={mio} />}<Boton centro t="Actualizar mis respuestas" onPress={() => setResp([])} /></>}</View>
+          <View style={s.corte}>{pregunta ? <><View><Text style={s.h2}>{pregunta.texto}</Text><Text style={s.suave}>Opcional. Le sirve a los que esperan.</Text></View>
+            {pregunta.op.map((o, i) => <Boton key={o} t={o} off={ocupado || !en.enviado} onPress={() => hacer(async () => { await servidor.reportar(v.id, pregunta.tipo, i); setResp([...resp, pregunta.tipo]); })} />)}
+            <Pressable accessibilityRole="button" accessibilityLabel="Saltar esta pregunta" disabled={ocupado} onPress={() => setResp([...resp, pregunta.tipo])} style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}><Text style={[s.botonT, { color: c.linea(linea) }]}>Saltar</Text></Pressable></>
+            : <><Text style={s.h2}>Listo, gracias</Text><Text style={s.txt}>{hayReportes ? 'Esto ven los que esperan más adelante:' : 'Tu camión se sigue compartiendo, aunque no contestes.'}</Text>{mio && <Etiquetas c={mio} />}<Boton centro t={hayReportes ? 'Actualizar mis respuestas' : 'Contestar las preguntas'} onPress={() => setResp([])} /></>}</View>
           <Boton centro style={{ marginTop: 10 }} t="Ya me bajé" off={ocupado} onPress={() => hacer(async () => { await terminar(en, 'bajaste'); await refrescar(); })} />
         </> : <>
           {viaje?.fin && <View style={{ gap: 10, marginBottom: 16 }}><Text style={s.h2}>{FIN[viaje.fin]}, y ya no compartes nada</Text>
