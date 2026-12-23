@@ -1,59 +1,58 @@
 # Ya viene
 
-App colaborativa, no oficial, para las 4 líneas del RUTA de Puebla. Un teléfono comparte desde el camión y los demás lo ven venir.
+**¿Ya mero pasa el RUTA o me voy caminando?** Moovit y Maps te dan los horarios, pero no te dicen por dónde viene el camión. Esta app sí, siempre y cuando alguien que vaya arriba lo esté compartiendo.
 
-## Instalarla
-Baja el APK más reciente de [Releases](https://github.com/ItsNery/ya-viene/releases/latest), o agrega `https://github.com/ItsNery/ya-viene` en Obtainium para recibir las actualizaciones. Ya viene conectada: no pide cuentas ni claves. Necesita Android 7 o posterior y un teléfono de 64 bits (arm64).
+La mantenemos los mismos usuarios del RUTA de Puebla. Te subes, tocas un botón y los que están esperando ven dónde va tu camión, en cuánto llega y si todavía cabe gente. Mañana te toca a ti ver el de alguien más.
 
-## Usar tu propio servidor
-`.env` trae la dirección y la clave publicable del servidor de la app. Esa clave está hecha para ser pública: solo permite llamar a las funciones de `servidor/esquema.sql`. La clave secreta nunca va aquí.
+![Cuatro pantallas de la app: sin camiones, con un camión en camino, compartiendo desde arriba y la pestaña de líneas](docs/pantallas.png)
 
-Para montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esquema.sql` en **SQL Editor** y pon tus datos en `.env.local`, que tiene prioridad y no se sube.
+Funciona con las 4 líneas, en los dos sentidos y con transbordos. No es una app oficial del RUTA.
 
-## Desarrollo
-Necesitas Node, JDK 17 y Android Studio (o solo el SDK), y un teléfono con depuración USB o un emulador.
+## Descárgala
+Por ahora solo hay para Android (7 en adelante, 64 bits).
 
-```sh
-git clone https://github.com/ItsNery/ya-viene && cd ya-viene
-npm install
-npx expo run:android   # genera android/, compila e instala; después los cambios se ven al guardar
-npm run prueba         # lógica, datos y servidor
-npm run tipos
-```
+1. Baja el APK de [la última versión](https://github.com/ItsNery/ya-viene/releases/latest).
+2. Ábrelo. Android te va a pedir permiso para instalar apps que no son de la Play Store; es normal, porque todavía no está ahí.
+3. Listo. No hay que crear cuenta ni configurar nada.
 
-- Para probar sin subirte a un camión, haz un recorrido falso y reprodúcelo a velocidad 1x en el emulador (Extended controls > Location > Routes) o con una app de ubicación simulada: `npx tsx scripts/recorrido.ts "1|18 Poniente" "1|China Poblana" > viaje.gpx`. Con el servidor real, los demás verían ese camión falso.
-- Expo Go no sirve: la ubicación con pantalla apagada requiere la app compilada.
-- Si tienes instalada la versión de Releases, desinstálala antes: la firma es distinta.
-- `android/` se genera desde `app.json` y no se sube. Configura ahí, no a mano.
-- La app de desarrollo usa el servidor real. Para experimentar, pon otro en `.env.local`.
-- `servidor/esquema.sql` borra y vuelve a crear las tablas. En un servidor en uso, aplica solo lo que cambió.
+Si usas [Obtainium](https://github.com/ImranR98/Obtainium), agrega `https://github.com/ItsNery/ya-viene` y te avisa cuando salga una nueva.
 
-## Cómo funciona
-- `src/linea.ts`: pega el GPS al trazo, calcula llegadas y decide cuándo dejar de compartir.
-- `src/red.ts`: planea rutas con transbordos y detecta en qué línea y sentido vas.
-- `src/viaje.ts`: comparte cada 8 segundos o más, también con la pantalla apagada, y avisa antes de tu parada (`src/avisos.ts`).
-- `App.tsx` es la pantalla de viaje; `src/Tira.tsx`, el camión acercándose; `src/Lineas.tsx`, la otra pestaña.
-- `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
-- `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
+## Cómo se usa
+Pon en qué parada estás y a cuál vas. Si alguien viene compartiendo, ves en cuánto llega y cuántas estaciones le faltan. Si no, por lo menos sabes cuánto dura tu viaje y, cuando hay registro, hace cuánto pasó el último.
 
-Al servidor solo se manda a cuántos metros va el camión sobre qué línea y sentido, nunca latitud, longitud ni identidad. Se borra al bajar.
+Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a compartir. Puedes apagar la pantalla: te avisa antes de tu parada y deja de compartir sola cuando llegas. De paso te pregunta si va lleno, cómo está el clima y si jala el wifi. Contestar es opcional, pero le ayuda al que viene atrás.
 
-También guarda a qué hora pasó el último camión por cada tramo de 250 m, sin decir cuál.
+## ¿Y mis datos?
+No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
 
-Contra el abuso, el servidor guarda por separado una huella cifrada de la conexión, no la IP, y sin ligarla al viaje; se borra pasados 10 minutos, con el siguiente viaje nuevo. Además rechaza saltos imposibles, limita los viajes nuevos por conexión y solo muestra camiones que de verdad avanzan (100 m al empezar y al menos una vez cada 10 minutos).
+**Tu ubicación solo se comparte mientras vas arriba**, después de tocar "Ya me subí". Tu celular no manda tus coordenadas: calcula en qué punto de la línea va el camión y manda eso, con un número al azar que cambia en cada viaje. Los demás ven un camión, no a una persona. Cuando te bajas, el viaje se borra del servidor. Si en ese momento no hay señal, deja de verse al minuto y medio y se borra después. Lo único que queda es a qué hora pasó un camión por ahí, sin decir cuál.
 
-## Límites conocidos
-- Dos camiones pegados, a menos de 150 m, se ven como uno.
-- La velocidad inicial de 17 km/h es un supuesto (`VEL_BASE`); hay que medirla en viajes reales.
-- El ramal a Limones de la Línea 2 no está incluido.
-- Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
-- Los colores de las líneas son nuestros, no los oficiales.
-- Los límites del servidor frenan el abuso fácil, pero alguien que programe un recorrido creíble todavía puede simular un camión.
-- Las versiones que se repartan deben ir firmadas siempre con la misma llave propia. La llave nunca va en el repositorio.
+Casa, Trabajo y tu última ruta se guardan en tu celular, no en nuestro servidor. Si tienes activado el respaldo de Google, pueden ir incluidos en él.
 
-## Licencia y datos
-El código es libre, bajo la [licencia MIT](LICENSE).
+Para que no digas que no te avisamos:
 
-Los trazos y paradas (`datos-fuente/` y `src/lineas.json`) vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y no están cubiertos por la licencia MIT. La página no indica condiciones de reutilización. `src/lineas.json` es una versión simplificada, con algunos nombres corregidos.
+- **Conexión:** como cualquier servicio en internet, Supabase (donde vive el servidor) registra las conexiones con su dirección IP. En el plan que usamos, esos registros duran [un día](https://supabase.com/pricing).
+- **Abuso:** para que nadie llene la app de camiones inventados, al empezar un viaje guardamos una huella de tu conexión. No es tu IP ni está ligada a tu viaje, y se borra pasados 10 minutos, cuando alguien empieza otro.
+- **Si vas solo compartiendo:** quien ya sepa que vas en ese camión puede ver por dónde va. Si eso te preocupa, no compartas ese viaje; la app te sirve igual para ver los demás.
+- **Paradas:** cuando no viene ningún camión, la app le pregunta al servidor hace cuánto pasó uno por tu parada. Esa consulta no se guarda en nuestra base.
 
-Este proyecto no es oficial ni tiene relación con RUTA o el Gobierno de Puebla.
+No te prometemos seguridad perfecta, porque nadie puede. Lo que hicimos fue guardar lo menos posible, para que haya poco que se pueda filtrar. Y no tienes que creernos: todo el código está aquí. Lo que se guarda, tabla por tabla, está en [DESARROLLO.md](DESARROLLO.md#qué-guarda-el-servidor).
+
+## Lo que todavía le falta
+Está en pruebas, así que tómala con calma:
+
+- Los tiempos son estimados. Se van a ir afinando con viajes reales.
+- Si nadie comparte, no hay camión que ver. Pásala a quien use el RUTA.
+- El ramal a Limones de la Línea 2 todavía no está.
+- Si van dos camiones pegados, se ven como uno.
+- Le ponemos límites a los camiones falsos, pero alguien muy necio todavía podría colar uno.
+- Los colores de las líneas los escogimos nosotros, no son los oficiales.
+
+¿Algo salió mal o el tiempo no cuadró? [Cuéntanos aquí](https://github.com/ItsNery/ya-viene/issues) qué línea era, en qué parada estabas y qué celular tienes.
+
+## Es libre
+El código es tuyo también: úsalo, cámbialo o llévatelo a otra ciudad. Tiene [licencia MIT](LICENSE), que solo pide conservar el aviso de autoría. Si quieres meterle mano, empieza por [DESARROLLO.md](DESARROLLO.md).
+
+Los trazos y las paradas no son nuestros. Vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y la licencia MIT no los cubre. Su página no dice bajo qué condiciones se pueden reutilizar. Nosotros simplificamos los trazos y corregimos algunos nombres.
+
+Este proyecto no tiene relación con el RUTA ni con el Gobierno de Puebla.

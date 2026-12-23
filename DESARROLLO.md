@@ -1,0 +1,50 @@
+# Para meterle mano al código
+
+Está hecha con Expo y React Native, en TypeScript. El servidor es Supabase: puro Postgres con funciones, sin nada más en medio.
+
+## Para arrancar
+Necesitas Node, JDK 17 y Android Studio (o solo el SDK), y un teléfono con depuración USB o un emulador.
+
+```sh
+git clone https://github.com/ItsNery/ya-viene && cd ya-viene
+npm install
+npx expo run:android   # genera android/, compila e instala; después los cambios se ven al guardar
+npm run prueba         # lógica, datos y servidor
+npm run tipos
+```
+
+- Para probar sin subirte a un camión, haz un recorrido falso y reprodúcelo a velocidad 1x en el emulador (Extended controls > Location > Routes) o con una app de ubicación simulada: `npx tsx scripts/recorrido.ts "1|18 Poniente" "1|China Poblana" > viaje.gpx`. Con el servidor real, los demás verían ese camión falso.
+- Expo Go no sirve: la ubicación con pantalla apagada requiere la app compilada.
+- Si tienes instalada la versión de Releases, desinstálala antes: la firma es distinta.
+- `android/` se genera desde `app.json` y no se sube. Configura ahí, no a mano.
+- La app de desarrollo usa el servidor real. Para experimentar, pon otro en `.env.local`.
+- `servidor/esquema.sql` borra y vuelve a crear las tablas. En un servidor en uso, aplica solo lo que cambió.
+
+## Usar tu propio servidor
+`.env` trae la dirección y la clave publicable del servidor de la app. Esa clave está hecha para ser pública: solo permite llamar a las funciones de `servidor/esquema.sql`. La clave secreta nunca va aquí.
+
+Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esquema.sql` en **SQL Editor** y pon tus datos en `.env.local`, que tiene prioridad y no se sube.
+
+## Qué hay en cada archivo
+- `src/linea.ts`: pega el GPS al trazo, calcula llegadas y decide cuándo dejar de compartir.
+- `src/red.ts`: planea rutas con transbordos y detecta en qué línea y sentido vas.
+- `src/viaje.ts`: comparte cada 8 segundos o más, también con la pantalla apagada, y avisa antes de tu parada (`src/avisos.ts`).
+- `App.tsx` es la pantalla de viaje; `src/Tira.tsx`, el camión acercándose; `src/Lineas.tsx`, la otra pestaña.
+- `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
+- `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
+
+## Qué guarda el servidor
+- `public.viajes`: id al azar, línea, sentido, metros sobre la línea y horas. Al bajarte se borra. Si no se pudo, deja de mostrarse a los 90 segundos y se borra cuando alguien arranca otro viaje, pasada una hora.
+- `public.reportes`: las respuestas (lleno, clima, wifi). Se borran junto con el viaje.
+- `privado.pasos`: a qué hora pasó el último camión por cada tramo de 250 m. No dice cuál camión ni qué viaje.
+- `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje. No está ligado al viaje y se borra pasados 10 minutos, cuando alguien arranca otro.
+
+Nadie lee las tablas directo: todo pasa por las funciones de `servidor/esquema.sql`. Aparte, Supabase guarda sus propios registros de conexión, con la IP.
+
+El servidor también rechaza saltos imposibles, permite 40 viajes nuevos por conexión cada 10 minutos y solo muestra camiones que avanzan: 100 m para aparecer y al menos otros 100 m cada 10 minutos.
+
+## Detalles que conviene saber
+- La velocidad inicial de 17 km/h es un supuesto (`VEL_BASE` en `src/linea.ts`). Hay que medirla en viajes reales.
+- Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
+- Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.
+- Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.
