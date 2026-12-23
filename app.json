@@ -2,10 +2,10 @@
   "expo": {
     "name": "Ya viene",
     "slug": "ya-viene",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "mx.yaviene.app",
       "infoPlist": {
@@ -27,7 +27,8 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
-      "versionCode": 4
+      "versionCode": 5,
+      "allowBackup": false
     },
     "plugins": [
       [
@@ -42,6 +43,40 @@
         {
           "icon": "./assets/notificacion.png",
           "color": "#1c3fc4"
+        }
+      ],
+      "expo-system-ui",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Figtree",
+                "fontDefinitions": [
+                  {
+                    "path": "./assets/fuentes/Figtree_400Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./assets/fuentes/Figtree_600SemiBold.ttf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "./assets/fuentes/Figtree_800ExtraBold.ttf",
+                    "weight": 800
+                  }
+                ]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": [
+              "./assets/fuentes/Figtree_400Regular.ttf",
+              "./assets/fuentes/Figtree_600SemiBold.ttf",
+              "./assets/fuentes/Figtree_800ExtraBold.ttf"
+            ]
+          }
         }
       ]
     ]

@@ -133,4 +133,25 @@ begin
       where e.linea = v.linea and e.sentido = v.sentido order by abs(e.metros - v.metros) limit 1), 0, 1);
   end if;
 end $$;
+
+-- Segundos que tarda un camión en cada tramo de 250 m a esta hora. Solo tramos con 3 pasadas o más;
+-- si a esta hora no las hay, usa el promedio de cualquier hora. La app rellena lo que falte.
+create or replace function public.tiempos()
+returns table (linea int, sentido int, tramo int, segundos real)
+language sql stable security definer set search_path = '' as $$
+  with ahora as (
+    select case extract(isodow from h) when 6 then 1 when 7 then 2 else 0 end as dia, extract(hour from h)::int as hora
+    from (select now() at time zone 'America/Mexico_City' as h) x
+  ), suma as (
+    select t.linea, t.sentido, t.tramo, sum(t.pasadas) as n, sum(t.segundos) as s,
+      sum(t.pasadas) filter (where t.dia = a.dia and abs(t.hora - a.hora) <= 1) as n1,
+      sum(t.segundos) filter (where t.dia = a.dia and abs(t.hora - a.hora) <= 1) as s1
+    from privado.tramos t, ahora a where t.mes > now() - interval '6 months' group by 1, 2, 3
+  )
+  select linea, sentido, tramo, (case when n1 >= 3 then s1 / n1 else s / n end)::real from suma where n >= 3;
+$$;
+
+revoke execute on function public.tiempos() from public;
+grant execute on function public.tiempos() to anon, authenticated;
+notify pgrst, 'reload schema';
 commit;

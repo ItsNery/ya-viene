@@ -43,12 +43,25 @@ export function puntoEn(s: Sentido, metros: number): Punto {
 
 export const VEL_BASE = 17 / 3.6; // m/s, supuesto inicial con paradas; hay que medirlo en viajes reales
 
+/** Segundos que se tarda en cada tramo de 250 m según viajes pasados, si se sabe. */
+export type Tiempos = (tramo: number) => number | undefined;
+const TRAMO = 250;
+export function segundosEntre(de: number, a: number, v: number, tiempos?: Tiempos) {
+  let seg = 0;
+  for (let m = de; m < a;) {
+    const t = Math.floor(m / TRAMO), fin = Math.min(a, (t + 1) * TRAMO), medido = tiempos?.(t);
+    seg += medido ? (medido * (fin - m)) / TRAMO : (fin - m) / v;
+    m = fin;
+  }
+  return seg;
+}
+
 /** Segundos para que el camión llegue a ese punto; null si ya pasó. */
-export function llegada(c: Pick<Camion, 'metros' | 'hace' | 'velocidad'>, destino: number): number | null {
+export function llegada(c: Pick<Camion, 'metros' | 'hace' | 'velocidad'>, destino: number, tiempos?: Tiempos): number | null {
   const falta = destino - c.metros;
   if (falta < -60) return null;
   const v = Math.min(12, Math.max(2.5, c.velocidad ?? VEL_BASE));
-  return Math.max(0, falta / v - c.hace);
+  return Math.max(0, segundosEntre(c.metros, destino, v, tiempos) - c.hace);
 }
 
 export const minutos = (s: number) => (s < 60 ? 'Ya llega' : `${Math.round(s / 60)} min`);
@@ -59,6 +72,13 @@ export function masCercana(metros: number, est: Estacion[]) {
 
 /** Estaciones que le quedan por delante para llegar a `hasta`, contándola. */
 export const faltan = (metros: number, hasta: number, est: Estacion[]) => est.filter((e) => e.metros - metros > 60 && e.metros <= hasta).length;
+
+/** En qué estación va, con decimales: 3.5 es a medio camino entre la cuarta y la quinta. */
+export function indice(metros: number, est: Estacion[]) {
+  const i = est.findIndex((e) => e.metros >= metros);
+  if (i < 0) return est.length - 1;
+  return i === 0 ? 0 : i - 1 + (metros - est[i - 1].metros) / (est[i].metros - est[i - 1].metros);
+}
 
 /** "Va en X" si está en la estación; "Va hacia X" si apenas viene. */
 export function porDonde(metros: number, est: Estacion[]) {

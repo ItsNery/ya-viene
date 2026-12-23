@@ -1,11 +1,31 @@
 // La red precargada: líneas, paradas, planeador y detección de línea.
 import datos from './lineas.json';
-import { acumular, distancia, proyectar, tolerancia, VEL_BASE, type Estacion, type Punto, type Sentido } from './linea';
+import { acumular, distancia, indice, proyectar, segundosEntre, tolerancia, VEL_BASE, type Tiempos, type Estacion, type Punto, type Sentido } from './linea';
 
 export const SENTIDOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
   linea: l.id, sentido: i as 0 | 1, hacia: s.hacia, traza: s.traza as Punto[], acum: acumular(s.traza as Punto[]), estaciones: s.estaciones,
 })));
 export const sentido = (linea: number, s: 0 | 1) => SENTIDOS.find((x) => x.linea === linea && x.sentido === s)!;
+
+/** Horas en que corre cada línea troncal, según ruta.puebla.gob.mx (diciembre de 2026). */
+export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23], 3: [5, 23], 4: [5, 22] };
+/** Puebla está siempre en UTC-6. */
+export const hayServicio = (linea: number, ms: number) => { const h = new Date(ms - 6 * 3600000).getUTCHours(); return h >= HORARIO[linea][0] && h < HORARIO[linea][1]; };
+
+/** Paradas de una línea en el orden del sentido 0, con las que solo existen de regreso en su lugar. */
+const hechas: Record<number, string[]> = {};
+export const filas = (linea: number) => (hechas[linea] ??= (() => {
+  const f = sentido(linea, 0).estaciones.map((e) => e.nombre);
+  let pos = -1;
+  for (const e of [...sentido(linea, 1).estaciones].reverse()) { const i = f.indexOf(e.nombre); if (i >= 0) pos = i; else f.splice(++pos, 0, e.nombre); }
+  return f;
+})());
+/** Renglón del mapa en que va un camión, con decimales. */
+export function yEnMapa(c: { linea: number; sentido: 0 | 1; metros: number }) {
+  const est = sentido(c.linea, c.sentido).estaciones, x = indice(c.metros, est), i = Math.floor(x), f = filas(c.linea);
+  const a = f.indexOf(est[i].nombre), b = f.indexOf(est[Math.min(i + 1, est.length - 1)].nombre);
+  return a + (x - i) * (b - a);
+}
 
 export type Parada = { id: string; linea: number; nombre: string; lat: number; lon: number };
 export const PARADAS: Parada[] = [];
@@ -56,7 +76,10 @@ export function planear(de: Parada, a: Parada): Tramo[] | null {
 export const caminata = (a: Tramo, b: Tramo) => distancia(pt(a.baja), pt(b.sube));
 
 /** Segundos de viaje, con las caminatas pero sin las esperas. */
-export const duracion = (r: Tramo[]) => r.reduce((x, t, i) => x + (t.baja.metros - t.sube.metros) / VEL_BASE + (i ? caminata(r[i - 1], t) / 1.2 : 0), 0);
+/** Tiempos medidos de todas las líneas, con la clave línea|sentido|tramo. */
+export type Medidos = Record<string, number>;
+export const medidosDe = (m: Medidos, linea: number, s: number): Tiempos => (t) => m[`${linea}|${s}|${t}`];
+export const duracion = (r: Tramo[], m: Medidos = {}) => r.reduce((x, t, i) => x + segundosEntre(t.sube.metros, t.baja.metros, VEL_BASE, medidosDe(m, t.linea, t.sentido)) + (i ? caminata(r[i - 1], t) / 1.2 : 0), 0);
 
 /** Acomoda la ruta a donde estás. En tu destino la voltea; si no, sube en la parada cercana que más convenga. Null si no hay cambio útil. */
 export function rutaDesde(p: Punto, de: Parada, a: Parada): [Parada, Parada] | null {

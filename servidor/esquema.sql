@@ -187,7 +187,6 @@ begin
   if not exists (select 1 from public.viajes where id = p_viaje and visto > now() - interval '5 minutes') then
     raise exception 'Solo opina quien va compartiendo';
   end if;
-  if p_tipo = 'wifi' and p_valor > 1 then raise exception 'Respuesta no válida'; end if;
   insert into public.reportes (viaje, tipo, valor) values (p_viaje, p_tipo, p_valor)
   on conflict (viaje, tipo) do update set valor = excluded.valor, hora = now();
 end $$;
@@ -202,6 +201,23 @@ begin
       where e.linea = v.linea and e.sentido = v.sentido order by abs(e.metros - v.metros) limit 1), 0, 1);
   end if;
 end $$;
+
+-- Segundos que tarda un camión en cada tramo de 250 m a esta hora. Solo tramos con 3 pasadas o más;
+-- si a esta hora no las hay, usa el promedio de cualquier hora. La app rellena lo que falte.
+create or replace function public.tiempos()
+returns table (linea int, sentido int, tramo int, segundos real)
+language sql stable security definer set search_path = '' as $$
+  with ahora as (
+    select case extract(isodow from h) when 6 then 1 when 7 then 2 else 0 end as dia, extract(hour from h)::int as hora
+    from (select now() at time zone 'America/Mexico_City' as h) x
+  ), suma as (
+    select t.linea, t.sentido, t.tramo, sum(t.pasadas) as n, sum(t.segundos) as s,
+      sum(t.pasadas) filter (where t.dia = a.dia and abs(t.hora - a.hora) <= 1) as n1,
+      sum(t.segundos) filter (where t.dia = a.dia and abs(t.hora - a.hora) <= 1) as s1
+    from privado.tramos t, ahora a where t.mes > now() - interval '6 months' group by 1, 2, 3
+  )
+  select linea, sentido, tramo, (case when n1 >= 3 then s1 / n1 else s / n end)::real from suma where n >= 3;
+$$;
 
 -- Junta en un camión a quienes van en la misma línea y sentido a menos de 150 m uno de otro.
 -- Solo cuenta a quien ya avanzó 100 m y lo sigue haciendo: así no salen camiones inventados de un
@@ -243,5 +259,5 @@ returns int language sql stable security definer set search_path = '' as $$
   where linea = p_linea and sentido = p_sentido and tramo = floor(p_metros / 250)::int and hora > now() - interval '6 hours';
 $$;
 
-revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real) from public;
-grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real) to anon, authenticated;
+revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real), public.tiempos() from public;
+grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real), public.tiempos() to anon, authenticated;

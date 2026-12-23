@@ -48,6 +48,14 @@ test('promedios: subidas y bajadas por estación, sin contar inventos ni huecos'
   await db.exec('set role anon'); for (const t of ['tramos', 'conteos', 'estaciones']) await assert.rejects(db.query(`select * from privado.${t}`));
 });
 
+test('tiempos: solo con 3 pasadas o más, y prefiere las de esta hora', async () => {
+  const { db, q } = await abrir(), ver = () => q('select tramo, segundos from public.tiempos() order by tramo');
+  const pon = (tramo: number, horas: number, n: number, seg: number) => db.exec(`insert into privado.tramos select date_trunc('month', h)::date, 1, 0, ${tramo}, case extract(isodow from h) when 6 then 1 when 7 then 2 else 0 end, mod(extract(hour from h)::int + ${horas}, 24), ${n}, ${n * seg}, 0, 0 from (select now() at time zone 'America/Mexico_City' as h) x`);
+  await pon(1, 0, 2, 50); await pon(2, 12, 5, 90); await pon(3, 0, 3, 60); await pon(3, 12, 9, 30);
+  await db.exec('set role anon');
+  assert.deepEqual((await ver()).map((x) => [x.tramo, x.segundos]), [[2, 90], [3, 60]]);
+});
+
 test('el servidor tiene las mismas estaciones que la app', async () => {
   const { q } = await abrir(), f = await q('select linea, sentido, nombre, metros from privado.estaciones order by linea, sentido, estacion');
   assert.deepEqual(f.map((x) => [x.linea, x.sentido, x.nombre, x.metros]), SENTIDOS.flatMap((s) => s.estaciones.map((e) => [s.linea, s.sentido, e.nombre, Math.round(e.metros)])));

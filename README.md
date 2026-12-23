@@ -4,7 +4,7 @@
 
 La mantenemos los mismos usuarios del RUTA de Puebla. Te subes, tocas un botón y los que están esperando ven dónde va tu camión, en cuánto llega y si todavía cabe gente. Mañana te toca a ti ver el de alguien más.
 
-![Cuatro pantallas de la app: sin camiones, con un camión en camino, compartiendo desde arriba y la pestaña de líneas](docs/pantallas.png)
+![Cuatro pantallas de la app: con un camión en camino, compartiendo desde arriba, la pestaña de líneas y el modo oscuro](docs/pantallas.png)
 
 Funciona con las 4 líneas, en los dos sentidos y con transbordos. No es una app oficial del RUTA.
 
@@ -18,9 +18,9 @@ Por ahora solo hay para Android (7 en adelante, 64 bits).
 Si usas [Obtainium](https://github.com/ImranR98/Obtainium), agrega `https://github.com/ItsNery/ya-viene` y te avisa cuando salga una nueva.
 
 ## Cómo se usa
-Pon en qué parada estás y a cuál vas. Si alguien viene compartiendo, ves en cuánto llega y cuántas estaciones le faltan. Si no, por lo menos sabes cuánto dura tu viaje y, cuando hay registro, hace cuánto pasó el último.
+Pon en qué parada estás y a cuál vas. Si alguien viene compartiendo, ves en cuánto llega y cuántas estaciones le faltan. Si no, por lo menos sabes cuánto dura tu viaje y, cuando hay registro, hace cuánto pasó el último. Fuera de horario te dice a qué hora empieza el servicio.
 
-Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a compartir. Puedes apagar la pantalla: te avisa antes de tu parada y deja de compartir sola cuando llegas. De paso te pregunta si va lleno, cómo está el clima y si jala el wifi. Contestar es opcional, pero le ayuda al que viene atrás.
+Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a compartir. Puedes apagar la pantalla: te avisa antes de tu parada y deja de compartir sola cuando llegas. De paso te pregunta si va lleno, cómo está el clima y si jala el wifi (o si de plano ni hay). Contestar es opcional, pero le ayuda al que viene atrás.
 
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
@@ -29,7 +29,7 @@ No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe 
 
 **Lo que sí conservamos son sumas de todos los viajes juntos**, para calcular mejor los tiempos y saber qué estaciones se usan más: cuánto tarda el camión en cada tramo, cada cuánto pasa y cuánta gente sube o baja en cada estación, por mes y hora. Ahí no queda tu recorrido, ni quién lo hizo, ni que la persona que subió en una estación es la misma que bajó en otra. Tampoco publicamos conteos de menos de 10 personas.
 
-Casa, Trabajo y tu última ruta se guardan en tu celular, no en nuestro servidor. Si tienes activado el respaldo de Google, pueden ir incluidos en él.
+Casa, Trabajo y tu última ruta se quedan en tu celular. Tampoco se van en el respaldo de Google.
 
 Para que no digas que no te avisamos:
 
@@ -43,7 +43,7 @@ No te prometemos seguridad perfecta, porque nadie puede. Lo que hicimos fue guar
 ## Lo que todavía le falta
 Está en pruebas, así que tómala con calma:
 
-- Los tiempos son estimados. Por ahora parten de una velocidad supuesta; la idea es afinarlos con los viajes que se vayan compartiendo.
+- Los tiempos son estimados. Empiezan con una velocidad supuesta y se afinan solos con los viajes que se van compartiendo.
 - Si nadie comparte, no hay camión que ver. Pásala a quien use el RUTA.
 - El ramal a Limones de la Línea 2 todavía no está.
 - Si van dos camiones pegados, se ven como uno.
@@ -56,5 +56,7 @@ Está en pruebas, así que tómala con calma:
 El código es tuyo también: úsalo, cámbialo o llévatelo a otra ciudad. Tiene [licencia MIT](LICENSE), que solo pide conservar el aviso de autoría. Si quieres meterle mano, empieza por [DESARROLLO.md](DESARROLLO.md).
 
 Los trazos y las paradas no son nuestros. Vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y la licencia MIT no los cubre. Su página no dice bajo qué condiciones se pueden reutilizar. Nosotros simplificamos los trazos y corregimos algunos nombres.
+
+La letra es [Figtree](https://github.com/erikdkennedy/figtree), con licencia [OFL](assets/fuentes/LICENSE).
 
 Este proyecto no tiene relación con el RUTA ni con el Gobierno de Puebla.

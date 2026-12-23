@@ -29,7 +29,7 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `src/linea.ts`: pega el GPS al trazo, calcula llegadas y decide cuándo dejar de compartir.
 - `src/red.ts`: planea rutas con transbordos y detecta en qué línea y sentido vas.
 - `src/viaje.ts`: comparte cada 8 segundos o más, también con la pantalla apagada, y avisa antes de tu parada (`src/avisos.ts`).
-- `App.tsx` es la pantalla de viaje; `src/Tira.tsx`, el camión acercándose; `src/Lineas.tsx`, la otra pestaña.
+- `App.tsx` es la pantalla de viaje; `src/Escena.tsx`, el camión llegando a tu estación; `src/MapaLinea.tsx`, la línea con sus camiones; `src/Lineas.tsx`, la otra pestaña. Colores y estilos, claros y oscuros, están en `src/ui.tsx`.
 - `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
 
@@ -74,7 +74,8 @@ from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 
 ## Detalles que conviene saber
 - La subida se cuenta en la última estación que quedó atrás al tocar "Ya me subí"; si alguien lo toca tarde, sale corrida.
-- La velocidad inicial de 17 km/h es un supuesto (`VEL_BASE` en `src/linea.ts`). Hay que medirla en viajes reales.
+- La velocidad inicial de 17 km/h es un supuesto (`VEL_BASE` en `src/linea.ts`). Donde ya hay 3 pasadas o más, la app usa el tiempo medido (`tiempos()` en el servidor).
+- El horario de cada línea está a mano en `HORARIO`, en `src/red.ts`. Si el RUTA lo cambia, hay que cambiarlo ahí.
 - Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
 - Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.
 - Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.

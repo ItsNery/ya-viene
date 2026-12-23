@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cuandoAvisar, decidir, distancia, faltan, porDonde, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
-import { detectar, duracion, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido } from '../src/red';
+import { cuandoAvisar, decidir, distancia, faltan, indice, llegada, porDonde, segundosEntre, VEL_BASE, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
+import { detectar, duracion, filas, hayServicio, yEnMapa, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido } from '../src/red';
 const en = (s: Sentido, m: number): Punto => {
   const i = Math.max(1, s.acum.findIndex((x) => x >= m)), t = (m - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
   return [0, 1].map((k) => s.traza[i - 1][k] + t * (s.traza[i][k] - s.traza[i - 1][k])) as Punto;
@@ -62,4 +62,19 @@ test('duración y avisos', () => {
   assert.equal(faltan(e[0].metros, e[3].metros, e), 3); assert.equal(faltan(e[3].metros, e[3].metros, e), 0);
   assert.equal(porDonde(e[2].metros + 40, e), `Va en ${e[2].nombre}`); assert.equal(porDonde(e[2].metros + 70, e), `Va hacia ${e[3].nombre}`);
   assert.deepEqual([1, 2, 3, 9].map(cuandoAvisar), [1, 1, 2, 2]);
+});
+test('mapa: cada parada una vez, y los camiones avanzan en su sentido', () => {
+  for (const l of [1, 2, 3, 4]) {
+    const f = filas(l); assert.equal(new Set(f).size, f.length);
+    for (const s of [0, 1] as const) { const e = sentido(l, s).estaciones; for (const x of e) assert.ok(f.includes(x.nombre)); let antes = s ? Infinity : -1;
+      for (const x of e) { const y = yEnMapa({ linea: l, sentido: s, metros: x.metros }); assert.ok(s ? y < antes : y > antes, `L${l} ${s} ${x.nombre}`); antes = y; } }
+  }
+  const e = sentido(1, 0).estaciones; assert.equal(indice((e[3].metros + e[4].metros) / 2, e), 3.5); assert.equal(indice(99999, e), e.length - 1);
+});
+test('horario de Puebla y tiempos medidos', () => {
+  const h = (x: number) => Date.UTC(2026, 11, 23, x + 6, 30);
+  assert.deepEqual([3, 4, 22, 23].map((x) => hayServicio(2, h(x))), [false, true, true, false]); assert.equal(hayServicio(4, h(22)), false);
+  assert.ok(Math.abs(segundosEntre(100, 1100, 5) - 200) < 1e-6);
+  assert.equal(segundosEntre(0, 500, 5, (t) => (t === 0 ? 100 : undefined)), 150);
+  assert.ok(Math.abs(llegada({ metros: 125, hace: 10, velocidad: null }, 250, () => 60)! - 20) < 1e-6); assert.ok(VEL_BASE > 4);
 });

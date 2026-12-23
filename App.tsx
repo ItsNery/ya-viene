@@ -2,16 +2,18 @@ import './src/viaje'; // registra la tarea de ubicación antes que nada
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AppState, Pressable, ScrollView, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Conectar } from './src/Conectar';
 import { Elegir } from './src/Elegir';
+import { Escena } from './src/Escena';
 import { Lineas } from './src/Lineas';
-import { faltan, llegada, minutos, porDonde, type Camion } from './src/linea';
-import { caminata, detectar, duracion, parada, planear, rutaDesde, sentido, type Candidata, type Parada } from './src/red';
+import { MapaLinea } from './src/MapaLinea';
+import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
+import { caminata, detectar, duracion, hayServicio, HORARIO, medidosDe, parada, planear, rutaDesde, sentido, type Candidata, type Medidos, type Parada } from './src/red';
 import * as servidor from './src/servidor';
-import { Tira } from './src/Tira';
-import { AZUL, Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, s, texto } from './src/ui';
+import { Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, Text, texto, useTema } from './src/ui';
 import { leer, olvidar, subir, terminar, ubicar, ubicarCallado, type Estado } from './src/viaje';
 
 type Lugar = 'casa' | 'trabajo';
@@ -19,7 +21,8 @@ const LUGARES = [['casa', 'Casa'], ['trabajo', 'Trabajo']] as const;
 const TITULO = { de: '¿Dónde estás?', a: '¿A dónde vas?', casa: '¿Qué parada queda cerca de tu casa?', trabajo: '¿Qué parada queda cerca de tu trabajo?' };
 const FIN = { llegaste: 'Llegaste', saliste: 'Te alejaste de la ruta', bajaste: 'Te bajaste' };
 
-function Viaje({ lista, bajado, ahora, viaje, refrescar }: { lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
+function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos }: { medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
+  const { s, c } = useTema(), arriba = useSafeAreaInsets().top;
   const [de, setDe] = useState<Parada>(parada('1|18 Poniente')!), [a, setA] = useState<Parada>(parada('1|Universidad Tecnológica')!);
   const [elige, setElige] = useState<null | 'de' | 'a' | Lugar>(null), [dudas, setDudas] = useState<Candidata[]>([]);
   const [resp, setResp] = useState<string[]>([]), [error, setError] = useState(''), [ocupado, setOcupado] = useState(false);
@@ -75,19 +78,21 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar }: { lista: Camion[]; ba
 
   const viejo = (ahora - bajado) / 1000, t = tramos?.[0];
   const vienen = viejo > 90 || !t ? [] : lista.filter((c) => c.linea === t.linea && c.sentido === t.sentido)
-    .map((c) => ({ c, seg: llegada({ ...c, hace: c.hace + viejo }, t.sube.metros) }))
+    .map((c) => ({ c, seg: llegada({ ...c, hace: c.hace + viejo }, t.sube.metros, medidosDe(medidos, t.linea, t.sentido)) }))
     .filter((x): x is { c: Camion; seg: number } => x.seg !== null).sort((x, y) => x.seg - y.seg);
   const en = viaje && !viaje.fin ? viaje : null, v = en?.viaje;
   const falta = en && v ? faltan(en.metros, v.destino, sentido(v.linea, v.sentido).estaciones) : 0;
   const mio = en && v && lista.filter((c) => c.linea === v.linea && c.sentido === v.sentido).sort((x, y) => Math.abs(x.metros - en.metros) - Math.abs(y.metros - en.metros))[0];
   const pregunta = PREGUNTAS.find((p) => !resp.includes(p.tipo));
   const donde = (c: Camion) => porDonde(c.metros, sentido(c.linea, c.sentido).estaciones);
-  const dura = `${Math.max(1, Math.round(duracion(tramos ?? []) / 60))} min`, faltaCamion = vienen[0] && t ? faltan(vienen[0].c.metros, t.sube.metros, sentido(t.linea, t.sentido).estaciones) : 0;
-  const grande = en && v ? minutos(llegada({ metros: en.metros, hace: 0, velocidad: mio?.velocidad ?? null }, v.destino) ?? 0) : !t ? 'A pie' : vienen[0] ? minutos(vienen[0].seg) : dura;
-  const rotulo = grande === 'Ya llega' ? '' : v ? 'Llegas en' : !t ? '' : vienen[0] ? 'Tu camión llega en' : 'Tu viaje dura unos';
-  const detalle = v ? `a ${v.parada}. ${falta === 1 ? 'Falta 1 estación' : `Faltan ${falta} estaciones`}.`
+  const dura = `${Math.max(1, Math.round(duracion(tramos ?? [], medidos) / 60))} min`, faltaCamion = vienen[0] && t ? faltan(vienen[0].c.metros, t.sube.metros, sentido(t.linea, t.sentido).estaciones) : 0;
+  const cerrado = !!t && !vienen[0] && !hayServicio(t.linea, ahora);
+  const grande = en && v ? minutos(llegada({ metros: en.metros, hace: 0, velocidad: mio?.velocidad ?? null }, v.destino, medidosDe(medidos, v.linea, v.sentido)) ?? 0) : !t ? 'A pie' : vienen[0] ? minutos(vienen[0].seg) : cerrado ? `${HORARIO[t.linea][0]}:00` : dura;
+  const rotulo = v || !t || vienen[0] ? '' : cerrado ? `La Línea ${t.linea} empieza a las` : 'Tu viaje dura unos';
+  const detalle = v ? `para ${v.parada}. ${falta === 1 ? 'Falta 1 estación' : `Faltan ${falta} estaciones`}.`
     : !t ? 'Esas dos paradas están a unos pasos.'
     : vienen[0] ? `${donde(vienen[0].c)}, ${faltaCamion > 1 ? `le faltan ${faltaCamion} estaciones` : faltaCamion ? 'le falta 1 estación' : 'ya casi llega'}. ${gente(vienen[0].c.personas)}.`
+    : cerrado ? `Corre de ${HORARIO[t.linea][0]}:00 a ${HORARIO[t.linea][1]}:00. Tu viaje dura unos ${dura}.`
     : `Más la espera. ${viejo > 90 ? 'No hay conexión para ver los camiones.' : `Ahora nadie comparte uno que venga hacia ti.${paso === null ? '' : ` El último pasó por ${t.sube.nombre} hace ${paso < 90 ? '1 min' : paso < 5400 ? `${Math.round(paso / 60)} min` : `${Math.round(paso / 3600)} h`}.`}`}`;
   // Hace cuánto pasó el último, solo cuando no viene ninguno.
   const solo = !v && !vienen[0] && viejo <= 90 && t ? `${t.linea}|${t.sentido}|${t.sube.metros}` : '';
@@ -100,32 +105,44 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar }: { lista: Camion[]; ba
     const reloj = setInterval(ver, 60000);
     return () => { vivo = false; clearInterval(reloj); };
   }, [solo]);
+  const est = v ? sentido(v.linea, v.sentido).estaciones : t ? sentido(t.linea, t.sentido).estaciones : [], meta = v ? v.destino : t?.sube.metros ?? 0, va = en ? en.metros : vienen[0]?.c.metros;
+  const linea = v?.linea ?? t?.linea ?? 1, lejos = va === undefined ? null : Math.max(0, indice(meta, est) - indice(va, est)), lleno = (en ? mio || undefined : vienen[0]?.c)?.reportes.lleno?.valor;
   // Tras un transbordo, propone seguir desde donde te dejó el camión.
   const dejo = viaje?.fin === 'llegaste' ? parada(`${viaje.viaje.linea}|${viaje.viaje.parada}`) : undefined;
   const sigue = dejo && dejo.id !== a.id && planear(dejo, a) ? dejo : undefined;
 
+  const caja = (k: 'de' | 'a') => { const p = k === 'de' ? de : a; return (
+    <View style={{ flex: 1 }}>
+      <Text style={s.rotulo}>{k === 'a' ? 'Voy a' : cerca ? 'Cerca de ti' : 'Estoy en'}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${k === 'a' ? 'Voy a' : 'Estoy en'} ${p.nombre}, Línea ${p.linea}. Toca para cambiar`} style={s.sel} onPress={() => setElige(k)}>
+        <Chip linea={p.linea} lado={22} /><Text style={s.selT} numberOfLines={2}>{p.nombre}</Text>
+      </Pressable>
+    </View>); };
+
   return (
     <ScrollView>
-      <View style={[s.cabeza, { backgroundColor: COLOR[v?.linea ?? t?.linea ?? 1] }]}>
-        {v ? <Text style={s.marca}>Línea {v.linea} hacia {sentido(v.linea, v.sentido).hacia}</Text> : <View style={[s.ruta, { marginTop: 0 }]}>
-          {(['de', 'a'] as const).map((k) => (
-            <Pressable key={k} accessibilityRole="button" style={s.sel} onPress={() => setElige(k)}>
-              <Text style={s.selL}>{k === 'a' ? 'Voy a' : cerca ? 'Cerca de ti' : 'Estoy en'}</Text>
-              <Text style={s.selT} numberOfLines={2}>{(k === 'de' ? de : a).nombre}</Text>
-              <Text style={s.selL}>Línea {(k === 'de' ? de : a).linea}</Text>
-            </Pressable>))}
-        </View>}
-        {!v && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-          {LUGARES.map(([k, n]) => { const aqui = !!lugares[k] && lugares[k] === a.id && !editar; return (
-            <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: aqui }} onPress={() => irA(k)} style={[s.lugar, aqui && { backgroundColor: '#ffffff33' }]}>
-              <Text style={s.lugarT}>{editar ? `Cambiar ${n}` : lugares[k] ? n : `Agregar ${n}`}</Text></Pressable>); })}
-          {(lugares.casa || lugares.trabajo) && <Pressable accessibilityRole="button" onPress={() => setEditar(!editar)} style={[s.lugar, { borderColor: 'transparent' }]}><Text style={s.lugarT}>{editar ? 'Listo' : 'Editar'}</Text></Pressable>}
-        </View>}
-        {!!rotulo && <Text style={s.rotulo}>{rotulo}</Text>}
-        <Text style={s.num} accessibilityLiveRegion="polite">{grande}</Text>
-        <Text style={s.det}>{detalle}</Text>
-        {en && v ? <Tira metros={en.metros} hasta={v.destino} estaciones={sentido(v.linea, v.sentido).estaciones} fin={v.parada} />
-          : t && vienen[0] && <Tira metros={vienen[0].c.metros} hasta={t.sube.metros} estaciones={sentido(t.linea, t.sentido).estaciones} fin={t.sube.nombre} />}
+      <View style={[s.cabeza, { backgroundColor: COLOR[linea], paddingTop: arriba + 14 }]}>
+        <Text style={s.marca}>{v ? `Línea ${v.linea} hacia ${sentido(v.linea, v.sentido).hacia}` : 'Ya viene'}</Text>
+        {!v && <>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 12 }}>
+            {caja('de')}
+            <Pressable accessibilityRole="button" accessibilityLabel="Invertir origen y destino" onPress={() => ruta(a, de)} style={[s.contorno, { width: 44, minHeight: 50, paddingHorizontal: 0 }]}>
+              <Svg width={22} height={22} viewBox="0 0 22 22"><Path d="M3 7h15M14 3l4 4-4 4M19 15H4M8 11l-4 4 4 4" stroke="#fff" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </Pressable>
+            {caja('a')}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            {LUGARES.map(([k, n]) => { const aqui = !!lugares[k] && lugares[k] === a.id && !editar; return (
+              <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: aqui }} onPress={() => irA(k)} style={[s.contorno, aqui && { backgroundColor: '#ffffff33' }]}>
+                <Text style={s.contornoT}>{editar ? `Cambiar ${n}` : lugares[k] ? n : `Agregar ${n}`}</Text></Pressable>); })}
+            {(lugares.casa || lugares.trabajo) && <Pressable accessibilityRole="button" onPress={() => setEditar(!editar)} style={[s.contorno, { borderColor: 'transparent' }]}><Text style={s.contornoT}>{editar ? 'Listo' : 'Editar'}</Text></Pressable>}
+          </View></>}
+        <View style={{ marginTop: 16 }}>
+          {!!rotulo && <Text style={s.rotulo}>{rotulo}</Text>}
+          <Text style={s.num} accessibilityLiveRegion="polite">{grande}</Text>
+          <Text style={s.det}>{detalle}</Text>
+        </View>
+        {(v || t) && <Escena linea={linea} faltan={lejos} lleno={lleno} fin={v?.parada ?? t!.sube.nombre} />}
       </View>
       <View style={s.cuerpo}>
         {!!error && <Text style={s.aviso}>{error}</Text>}
@@ -133,29 +150,30 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar }: { lista: Camion[]; ba
           {falta <= 2 && <Text style={s.aviso}>Prepárate, ya casi es tu parada.</Text>}
           <Text style={s.h2}>{en.enviado && ahora - en.enviado < 60000 ? 'Estás compartiendo este camión' : 'Buscando señal para compartir'}</Text>
           <Text style={s.suave}>Los demás ven el camión, nunca a ti. {v.avisa ? 'Puedes apagar la pantalla: te avisamos antes de tu parada.' : 'Puedes apagar la pantalla, pero sin permiso de notificaciones no te podemos avisar antes de tu parada.'}</Text>
-          {pregunta ? <><Text style={[s.h2, { marginTop: 24 }]}>{pregunta.texto}</Text>
+          <View style={s.corte}>{pregunta ? <><Text style={s.h2}>{pregunta.texto}</Text>
             {pregunta.op.map((o, i) => <Boton key={o} t={o} off={ocupado || !en.enviado} onPress={() => hacer(async () => { await servidor.reportar(v.id, pregunta.tipo, i); setResp([...resp, pregunta.tipo]); })} />)}</>
-            : <><Text style={[s.h2, { marginTop: 24 }]}>Listo, gracias</Text>{mio && <Etiquetas c={mio} />}<Boton t="Actualizar mis respuestas" onPress={() => setResp([])} /></>}
-          <View style={{ height: 16 }} />
-          <Boton t="Ya me bajé" off={ocupado} onPress={() => hacer(async () => { await terminar(en, 'bajaste'); await refrescar(); })} />
+            : <><Text style={s.h2}>Listo, gracias</Text><Text style={s.txt}>Esto ven los que esperan más adelante:</Text>{mio && <Etiquetas c={mio} />}<Boton centro t="Actualizar mis respuestas" onPress={() => setResp([])} /></>}</View>
+          <Boton centro style={{ marginTop: 10 }} t="Ya me bajé" off={ocupado} onPress={() => hacer(async () => { await terminar(en, 'bajaste'); await refrescar(); })} />
         </> : <>
-          {viaje?.fin && <View style={s.fin}><Text style={s.h2}>{FIN[viaje.fin]}, y ya no compartes nada</Text>
-            <Boton fuerte={!!sigue} t={sigue ? `Seguir a ${a.nombre}` : 'Entendido'} onPress={() => hacer(async () => { if (sigue) ruta(sigue, a); await olvidar(); await refrescar(); })} /></View>}
+          {viaje?.fin && <View style={{ gap: 10, marginBottom: 16 }}><Text style={s.h2}>{FIN[viaje.fin]}, y ya no compartes nada</Text>
+            <Boton centro linea={sigue && linea} t={sigue ? `Seguir a ${a.nombre}` : 'Entendido'} onPress={() => hacer(async () => { if (sigue) ruta(sigue, a); await olvidar(); await refrescar(); })} /></View>}
           {vienen[0] && <Etiquetas c={vienen[0].c} />}
           {dudas.length ? <><Text style={s.h2}>¿En cuál vas?</Text>
             {dudas.map((c) => <Boton key={c.s.linea} t={`Línea ${c.s.linea}, hacia ${c.s.hacia}`} off={ocupado} onPress={() => hacer(() => arrancar(c))} />)}
             <Boton t="En ninguna" onPress={() => setDudas([])} /></>
-            : t && <Boton fuerte t={ocupado ? 'Buscando tu ubicación…' : 'Ya me subí'} off={ocupado} onPress={meSubi} />}
+            : t && <Boton linea={linea} t={ocupado ? 'Buscando tu ubicación…' : vienen[0] ? 'Ya me subí a este camión' : 'Ya me subí'} off={ocupado} onPress={meSubi} />}
           {vienen[0] && tramos && <Text style={s.suave}>Una vez arriba, tu viaje dura unos {dura}.</Text>}
           {tramos?.map((x, i) => <View key={i} style={s.tramo}><Chip linea={x.linea} /><View style={{ flex: 1 }}>
-            <Text style={[s.txt, { fontWeight: '700' }]}>{i ? `Camina unos ${Math.max(10, Math.round(caminata(tramos[i - 1], x) / 10) * 10)} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
+            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? `Camina unos ${Math.max(10, Math.round(caminata(tramos[i - 1], x) / 10) * 10)} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
             <Text style={s.suave}>Hacia {sentido(x.linea, x.sentido).hacia}. Baja en {x.baja.nombre}.</Text></View></View>)}
-          {vienen.length > 1 && <Text style={[s.h2, { marginTop: 20 }]}>Los que siguen</Text>}
+          {vienen.length > 1 && <Text style={[s.h2, { marginTop: 14, marginBottom: 2 }]}>Los que siguen</Text>}
           {vienen.slice(1, 5).map(({ c, seg }) => <View key={c.id} style={s.sig}>
             <Text style={s.sigN}>{minutos(seg)}</Text>
-            <View style={{ flex: 1 }}><Text style={s.txt}>{donde(c)}. {gente(c.personas)}.</Text><Etiquetas c={c} /></View></View>)}
+            <View style={{ flex: 1 }}><Text style={[s.txt, { fontWeight: '800' }]}>{donde(c)}</Text><Text style={[s.suave, { marginBottom: 6 }]}>{gente(c.personas)}.</Text><Etiquetas c={c} /></View></View>)}
         </>}
-        <Text style={[s.suave, { marginTop: 28 }]}>App no oficial, en pruebas. Los tiempos son estimados.</Text>
+        <Text style={[s.h2, { marginTop: 22 }]}>Línea {linea} en este momento</Text>
+        <MapaLinea linea={linea} lista={viejo > 90 ? [] : lista} marcas={v ? [v.parada] : [t?.sube.nombre, t?.baja.nombre].filter((x) => x !== undefined)} mio={(en ? mio || undefined : vienen[0]?.c)?.id} />
+        <Text style={[s.suave, { marginTop: 22 }]}>App no oficial, en pruebas. Los tiempos son estimados.</Text>
       </View>
       {elige && <Elegir titulo={TITULO[elige]} gps={elige !== 'a'} cerrar={() => setElige(null)} listo={elegida} />}
     </ScrollView>
@@ -163,10 +181,12 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar }: { lista: Camion[]; ba
 }
 
 function Principal() {
+  const { s, c } = useTema(), [medidos, setMedidos] = useState<Medidos>({}), medido = useRef(0);
   const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<'viaje' | 'lineas'>('viaje');
   const [lista, setLista] = useState<Camion[]>([]), [bajado, setBajado] = useState(0), [ahora, setAhora] = useState(Date.now()), [viaje, setViaje] = useState<Estado | null>(null);
   useEffect(() => { servidor.conexion().then((c) => setListo(!!c)); }, []);
   const refrescar = useCallback(async () => {
+    if (Date.now() - medido.current > 30 * 60000) { medido.current = Date.now(); servidor.tiempos().then(setMedidos).catch(() => { medido.current = 0; }); }
     setViaje(await leer());
     try { setLista(await servidor.camiones()); setBajado(Date.now()); } catch {} // tras 90 s sin datos la pantalla lo dice
     setAhora(Date.now());
@@ -183,20 +203,20 @@ function Principal() {
   const conectado = ahora - bajado < 90000;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar }} /></View>
+      <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos }} /></View>
       {tab === 'lineas' && <View style={{ flex: 1 }}><Lineas lista={conectado ? lista : []} conectado={conectado} /></View>}
       <SafeAreaView edges={['bottom']} style={s.tabs}>
         {([['viaje', 'Viaje'], ['lineas', 'Líneas']] as const).map(([k, n]) => (
-          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={s.tab}><Text style={[s.tabT, tab === k && { color: AZUL, fontWeight: '800' }]}>{n}</Text></Pressable>))}
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={s.tab}><Text style={[s.tabT, tab === k && { color: c.linea(1), fontWeight: '800' }]}>{n}</Text></Pressable>))}
       </SafeAreaView>
     </View>
   );
 }
 
+function Fondo() {
+  const { c } = useTema();
+  return <SafeAreaView style={{ flex: 1, backgroundColor: c.fondo }} edges={['left', 'right']}><StatusBar style="light" /><Principal /></SafeAreaView>;
+}
 export default function App() {
-  return (
-    <SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: '#111a3d' }} edges={['top', 'left', 'right']}>
-      <StatusBar style="light" /><View style={{ flex: 1, backgroundColor: '#fff' }}><Principal /></View>
-    </SafeAreaView></SafeAreaProvider>
-  );
+  return <SafeAreaProvider><Fondo /></SafeAreaProvider>;
 }

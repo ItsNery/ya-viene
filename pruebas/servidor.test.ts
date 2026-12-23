@@ -58,7 +58,8 @@ test('límites: movimiento creíble, camiones quietos y posiciones imposibles', 
   assert.equal((await ver()).length, 1, 'vuelve si se mueve');
   await assert.rejects(comparte(2, 0, 18300), /no existe/); await assert.rejects(comparte(2, 0, NaN)); await assert.rejects(comparte(2, 0, 10, 7));
   await assert.rejects(db.query('select public.reportar($1,$2,$3)', [id(77), 'lleno', 1]), /Solo opina/);
-  await assert.rejects(db.query('select public.reportar($1,$2,$3)', [id(1), 'wifi', 2]));
+  await db.query('select public.reportar($1,$2,$3)', [id(1), 'wifi', 2]); // ni hay wifi
+  await assert.rejects(db.query('select public.reportar($1,$2,$3)', [id(1), 'wifi', 3]));
 });
 
 test('límites: tope de viajes nuevos por conexión', async () => {

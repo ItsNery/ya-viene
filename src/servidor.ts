@@ -36,3 +36,5 @@ export const reportar = (viaje: string, tipo: string, valor: number) => rpc('rep
 export const bajar = (viaje: string) => rpc('bajar', { p_viaje: viaje });
 /** Segundos desde que pasó por ahí el último camión compartido, o null. */
 export const ultimoPaso = (linea: number, sentido: number, metros: number): Promise<number | null> => rpc('ultimo_paso', { p_linea: linea, p_sentido: sentido, p_metros: metros });
+/** Cuánto se tarda un camión en cada tramo a esta hora, según los viajes compartidos. */
+export const tiempos = async (): Promise<Record<string, number>> => Object.fromEntries(((await rpc('tiempos')) ?? []).map((x: { linea: number; sentido: number; tramo: number; segundos: number }) => [`${x.linea}|${x.sentido}|${x.tramo}`, x.segundos]));
