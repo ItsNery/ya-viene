@@ -18,7 +18,7 @@ npm run tipos
 - Si tienes instalada la versión de Releases, desinstálala antes: la firma es distinta.
 - `android/` se genera desde `app.json` y no se sube. Configura ahí, no a mano.
 - La app de desarrollo usa el servidor real. Para experimentar, pon otro en `.env.local`.
-- `servidor/esquema.sql` borra y vuelve a crear las tablas. En un servidor en uso, aplica solo lo que cambió.
+- `servidor/esquema.sql` borra todo y lo vuelve a crear, también los promedios. En un servidor en uso, corre solo lo nuevo de `servidor/cambios/`.
 
 ## Usar tu propio servidor
 `.env` trae la dirección y la clave publicable del servidor de la app. Esa clave está hecha para ser pública: solo permite llamar a las funciones de `servidor/esquema.sql`. La clave secreta nunca va aquí.
@@ -37,13 +37,43 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `public.viajes`: id al azar, línea, sentido, metros sobre la línea y horas. Al bajarte se borra. Si no se pudo, deja de mostrarse a los 90 segundos y se borra cuando alguien arranca otro viaje, pasada una hora.
 - `public.reportes`: las respuestas (lleno, clima, wifi). Se borran junto con el viaje.
 - `privado.pasos`: a qué hora pasó el último camión por cada tramo de 250 m. No dice cuál camión ni qué viaje.
+- `privado.tramos`: por mes, tipo de día y hora, cuánto se tarda en cruzar cada tramo de 250 m y cuánto pasó desde el camión anterior. Solo sumas y cuántos registros van.
+- `privado.conteos`: por mes, tipo de día y hora, cuántas subidas y bajadas hubo en cada estación. Van por separado a propósito, para no poder armar el viaje de nadie.
 - `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje. No está ligado al viaje y se borra pasados 10 minutos, cuando alguien arranca otro.
+
+Los viajes no se guardan ni para analizarlos: lo útil se suma en el momento y el viaje se borra. Las sumas sí se quedan.
 
 Nadie lee las tablas directo: todo pasa por las funciones de `servidor/esquema.sql`. Aparte, Supabase guarda sus propios registros de conexión, con la IP.
 
 El servidor también rechaza saltos imposibles, permite 40 viajes nuevos por conexión cada 10 minutos y solo muestra camiones que avanzan: 100 m para aparecer y al menos otros 100 m cada 10 minutos.
 
+## Ver las estadísticas
+En el **SQL Editor** de Supabase. El resultado se puede bajar como CSV, y conviene hacerlo de vez en cuando porque el plan gratis no incluye respaldos.
+
+Estaciones más usadas (por quienes traen la app, que no son todos los del RUTA):
+
+```sql
+select e.linea, e.nombre, sum(c.subidas) as subidas, sum(c.bajadas) as bajadas
+from privado.conteos c join privado.estaciones e using (linea, sentido, estacion)
+group by 1, 2 having sum(c.subidas + c.bajadas) >= 10 order by sum(c.subidas + c.bajadas) desc;
+```
+
+Velocidad por línea y hora, entre semana:
+
+```sql
+select linea, sentido, hora, round((sum(pasadas) * 250 / sum(segundos) * 3.6)::numeric, 1) as km_h, sum(pasadas) as registros
+from privado.tramos where dia = 0 and pasadas > 0 group by 1, 2, 3 order by 1, 2, 3;
+```
+
+Cada cuántos minutos se vio pasar un camión. Solo cuenta los compartidos, así que casi siempre pasan más seguido:
+
+```sql
+select linea, sentido, hora, round((sum(entre) / sum(intervalos) / 60)::numeric, 1) as minutos, sum(intervalos) as registros
+from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
+```
+
 ## Detalles que conviene saber
+- La subida se cuenta en la última estación que quedó atrás al tocar "Ya me subí"; si alguien lo toca tarde, sale corrida.
 - La velocidad inicial de 17 km/h es un supuesto (`VEL_BASE` en `src/linea.ts`). Hay que medirla en viajes reales.
 - Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
 - Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.

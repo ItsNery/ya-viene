@@ -25,7 +25,9 @@ Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a 
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
 
-**Tu ubicación solo se comparte mientras vas arriba**, después de tocar "Ya me subí". Tu celular no manda tus coordenadas: calcula en qué punto de la línea va el camión y manda eso, con un número al azar que cambia en cada viaje. Los demás ven un camión, no a una persona. Cuando te bajas, el viaje se borra del servidor. Si en ese momento no hay señal, deja de verse al minuto y medio y se borra después. Lo único que queda es a qué hora pasó un camión por ahí, sin decir cuál.
+**Tu ubicación solo se comparte mientras vas arriba**, después de tocar "Ya me subí". Tu celular no manda tus coordenadas: calcula en qué punto de la línea va el camión y manda eso, con un número al azar que cambia en cada viaje. Los demás ven un camión, no a una persona. Cuando te bajas, el viaje se borra del servidor. Si en ese momento no hay señal, deja de verse al minuto y medio y se borra después. Los demás ya no lo ven y nosotros tampoco.
+
+**Lo que sí conservamos son sumas de todos los viajes juntos**, para calcular mejor los tiempos y saber qué estaciones se usan más: cuánto tarda el camión en cada tramo, cada cuánto pasa y cuánta gente sube o baja en cada estación, por mes y hora. Ahí no queda tu recorrido, ni quién lo hizo, ni que la persona que subió en una estación es la misma que bajó en otra. Tampoco publicamos conteos de menos de 10 personas.
 
 Casa, Trabajo y tu última ruta se guardan en tu celular, no en nuestro servidor. Si tienes activado el respaldo de Google, pueden ir incluidos en él.
 
@@ -41,7 +43,7 @@ No te prometemos seguridad perfecta, porque nadie puede. Lo que hicimos fue guar
 ## Lo que todavía le falta
 Está en pruebas, así que tómala con calma:
 
-- Los tiempos son estimados. Se van a ir afinando con viajes reales.
+- Los tiempos son estimados. Por ahora parten de una velocidad supuesta; la idea es afinarlos con los viajes que se vayan compartiendo.
 - Si nadie comparte, no hay camión que ver. Pásala a quien use el RUTA.
 - El ramal a Limones de la Línea 2 todavía no está.
 - Si van dos camiones pegados, se ven como uno.
