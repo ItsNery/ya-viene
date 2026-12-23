@@ -259,5 +259,12 @@ returns int language sql stable security definer set search_path = '' as $$
   where linea = p_linea and sentido = p_sentido and tramo = floor(p_metros / 250)::int and hora > now() - interval '6 hours';
 $$;
 
-revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real), public.tiempos() from public;
-grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real), public.tiempos() to anon, authenticated;
+-- Última versión publicada. Al sacar una: update privado.version set numero = '0.5.0';
+create table privado.version (unica boolean primary key default true check (unica), numero text not null check (numero ~ '^\d+\.\d+\.\d+$'));
+insert into privado.version (numero) values ('0.4.1');
+create or replace function public.version_app() returns text language sql stable security definer set search_path = '' as $$
+  select numero from privado.version;
+$$;
+
+revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real), public.tiempos(), public.version_app() from public;
+grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real), public.tiempos(), public.version_app() to anon, authenticated;

@@ -36,6 +36,7 @@ Para que no digas que no te avisamos:
 - **Conexión:** como cualquier servicio en internet, Supabase (donde vive el servidor) registra las conexiones con su dirección IP. En el plan que usamos, esos registros duran [un día](https://supabase.com/pricing).
 - **Abuso:** para que nadie llene la app de camiones inventados, al empezar un viaje guardamos una huella de tu conexión. No es tu IP ni está ligada a tu viaje, y se borra pasados 10 minutos, cuando alguien empieza otro.
 - **Si vas solo compartiendo:** quien ya sepa que vas en ese camión puede ver por dónde va. Si eso te preocupa, no compartas ese viaje; la app te sirve igual para ver los demás.
+- **Versiones:** al abrir la app, le pregunta a nuestro servidor cuál es la última. No manda la tuya ni nada de tu celular.
 - **Paradas:** cuando no viene ningún camión, la app le pregunta al servidor hace cuánto pasó uno por tu parada. Esa consulta no se guarda en nuestra base.
 
 No te prometemos seguridad perfecta, porque nadie puede. Lo que hicimos fue guardar lo menos posible, para que haya poco que se pueda filtrar. Y no tienes que creernos: todo el código está aquí. Lo que se guarda, tabla por tabla, está en [DESARROLLO.md](DESARROLLO.md#qué-guarda-el-servidor).

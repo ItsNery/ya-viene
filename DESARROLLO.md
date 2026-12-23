@@ -78,4 +78,5 @@ from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 - El horario de cada línea está a mano en `HORARIO`, en `src/red.ts`. Si el RUTA lo cambia, hay que cambiarlo ahí.
 - Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
 - Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.
+- Después de publicar una versión en Releases, avísale a la app desde el SQL Editor: `update privado.version set numero = '0.5.0';`. Hazlo al final, para no mandar a nadie a bajar algo que todavía no está.
 - Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.

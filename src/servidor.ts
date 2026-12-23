@@ -38,3 +38,5 @@ export const bajar = (viaje: string) => rpc('bajar', { p_viaje: viaje });
 export const ultimoPaso = (linea: number, sentido: number, metros: number): Promise<number | null> => rpc('ultimo_paso', { p_linea: linea, p_sentido: sentido, p_metros: metros });
 /** Cuánto se tarda un camión en cada tramo a esta hora, según los viajes compartidos. */
 export const tiempos = async (): Promise<Record<string, number>> => Object.fromEntries(((await rpc('tiempos')) ?? []).map((x: { linea: number; sentido: number; tramo: number; segundos: number }) => [`${x.linea}|${x.sentido}|${x.tramo}`, x.segundos]));
+/** Última versión publicada de la app, como "0.5.0". */
+export const version = (): Promise<string | null> => rpc('version_app');

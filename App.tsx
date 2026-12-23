@@ -13,6 +13,7 @@ import { MapaLinea } from './src/MapaLinea';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
 import { caminata, detectar, duracion, hayServicio, HORARIO, medidosDe, parada, planear, rutaDesde, sentido, type Candidata, type Medidos, type Parada } from './src/red';
 import * as servidor from './src/servidor';
+import * as version from './src/version';
 import { Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, Text, texto, useTema } from './src/ui';
 import { leer, olvidar, subir, terminar, ubicar, ubicarCallado, type Estado } from './src/viaje';
 
@@ -21,7 +22,7 @@ const LUGARES = [['casa', 'Casa'], ['trabajo', 'Trabajo']] as const;
 const TITULO = { de: '¿Dónde estás?', a: '¿A dónde vas?', casa: '¿Qué parada queda cerca de tu casa?', trabajo: '¿Qué parada queda cerca de tu trabajo?' };
 const FIN = { llegaste: 'Llegaste', saliste: 'Te alejaste de la ruta', bajaste: 'Te bajaste' };
 
-function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos }: { medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
+function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues }: { nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
   const { s, c } = useTema(), arriba = useSafeAreaInsets().top;
   const [de, setDe] = useState<Parada>(parada('1|18 Poniente')!), [a, setA] = useState<Parada>(parada('1|Universidad Tecnológica')!);
   const [elige, setElige] = useState<null | 'de' | 'a' | Lugar>(null), [dudas, setDudas] = useState<Candidata[]>([]);
@@ -146,6 +147,9 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos }: { medidos: M
       </View>
       <View style={s.cuerpo}>
         {!!error && <Text style={s.aviso}>{error}</Text>}
+        {nueva && !v && <View style={[s.boton, { gap: 10, paddingVertical: 14, marginBottom: 6 }]}>
+          <View><Text style={[s.txt, { fontWeight: '800' }]}>Ya salió la versión {nueva}</Text><Text style={s.suave}>Se instala encima, no pierdes nada.</Text></View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Boton centro style={{ flex: 1 }} t="Descargar" onPress={() => { version.descargar().catch(() => setError('No se pudo abrir la página de descarga.')); }} /><Boton centro style={{ flex: 1 }} t="Luego" onPress={despues} /></View></View>}
         {en && v ? <>
           {falta <= 2 && <Text style={s.aviso}>Prepárate, ya casi es tu parada.</Text>}
           <Text style={s.h2}>{en.enviado && ahora - en.enviado < 60000 ? 'Estás compartiendo este camión' : 'Buscando señal para compartir'}</Text>
@@ -183,11 +187,13 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos }: { medidos: M
 
 function Principal() {
   const { s, c } = useTema(), [medidos, setMedidos] = useState<Medidos>({}), medido = useRef(0);
+  const [nueva, setNueva] = useState<string | null>(null), buscado = useRef(0);
   const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<'viaje' | 'lineas'>('viaje');
   const [lista, setLista] = useState<Camion[]>([]), [bajado, setBajado] = useState(0), [ahora, setAhora] = useState(Date.now()), [viaje, setViaje] = useState<Estado | null>(null);
   useEffect(() => { servidor.conexion().then((c) => setListo(!!c)); }, []);
   const refrescar = useCallback(async () => {
     if (Date.now() - medido.current > 30 * 60000) { medido.current = Date.now(); servidor.tiempos().then(setMedidos).catch(() => { medido.current = 0; }); }
+    if (Date.now() - buscado.current > 6 * 3600000) { buscado.current = Date.now(); version.buscar().then(setNueva).catch(() => {}); }
     setViaje(await leer());
     try { setLista(await servidor.camiones()); setBajado(Date.now()); } catch {} // tras 90 s sin datos la pantalla lo dice
     setAhora(Date.now());
@@ -204,7 +210,7 @@ function Principal() {
   const conectado = ahora - bajado < 90000;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos }} /></View>
+      <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
       {tab === 'lineas' && <View style={{ flex: 1 }}><Lineas lista={conectado ? lista : []} conectado={conectado} /></View>}
       <SafeAreaView edges={['bottom']} style={s.tabs}>
         {([['viaje', 'Viaje'], ['lineas', 'Líneas']] as const).map(([k, n]) => (
