@@ -21,6 +21,7 @@ npm run prueba         # lógica, datos y servidor
 npm run tipos
 ```
 
+- Para probar sin subirte a un camión, haz un recorrido falso y reprodúcelo a velocidad 1x en el emulador (Extended controls > Location > Routes) o con una app de ubicación simulada: `npx tsx scripts/recorrido.ts "1|18 Poniente" "1|China Poblana" > viaje.gpx`. Con el servidor real, los demás verían ese camión falso.
 - Expo Go no sirve: la ubicación con pantalla apagada requiere la app compilada.
 - Si tienes instalada la versión de Releases, desinstálala antes: la firma es distinta.
 - `android/` se genera desde `app.json` y no se sube. Configura ahí, no a mano.
