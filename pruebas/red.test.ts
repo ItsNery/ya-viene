@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decidir, distancia, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
-import { detectar, PARADAS, parada, planear, SENTIDOS, sentido } from '../src/red';
+import { cuandoAvisar, decidir, distancia, faltan, porDonde, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
+import { detectar, duracion, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido } from '../src/red';
 const en = (s: Sentido, m: number): Punto => {
   const i = Math.max(1, s.acum.findIndex((x) => x >= m)), t = (m - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
   return [0, 1].map((k) => s.traza[i - 1][k] + t * (s.traza[i][k] - s.traza[i - 1][k])) as Punto;
@@ -46,4 +46,20 @@ test('planea directo, con transbordo, y no confunde los dos Niño Poblano', () =
   assert.equal(r('2|Olivos', '3|C.U. BUAP'), '2,1,3'); assert.equal(r('4|FINSA', '1|18 Poniente'), '4,1');
   let sin: Record<string, number> = {}, tot = 0; for (const a of PARADAS) for (const b of PARADAS) if (a !== b) { tot++; const p = planear(a, b); if (!p) { const k = a.linea + '-' + b.linea; sin[k] = (sin[k] ?? 0) + 1; } }
   console.log('# sin ruta', JSON.stringify(sin), 'de', tot); assert.ok(Object.values(sin).reduce((x, y) => x + y, 0) < 20);
+});
+test('acomoda la ruta a donde estás', () => {
+  const p = (id: string) => parada(id)!, de = p('1|18 Poniente'), a = p('1|Universidad Tecnológica'), en = (q: { lat: number; lon: number }): Punto => [q.lat + 0.0004, q.lon];
+  const ids = (r: ReturnType<typeof rutaDesde>) => r?.map((x) => x.id);
+  assert.deepEqual(ids(rutaDesde(en(a), de, a)), [a.id, de.id], 'en el destino la voltea');
+  assert.deepEqual(ids(rutaDesde(en(de), de, a)), [de.id, a.id]);
+  assert.equal(rutaDesde([19.4, -99.1], de, a), null);
+  for (const q of PARADAS) { const r = rutaDesde(en(q), de, a); if (r) { assert.ok(planear(r[0], r[1]), q.id); assert.notEqual(r[0].id, r[1].id); } }
+});
+test('duración y avisos', () => {
+  const r = planear(parada('1|18 Poniente')!, parada('3|C.U. BUAP')!)!, min = duracion(r) / 60;
+  console.log('# 18 Poniente a C.U. BUAP', Math.round(min), 'min'); assert.ok(min > 10 && min < 90);
+  const e = sentido(1, 0).estaciones;
+  assert.equal(faltan(e[0].metros, e[3].metros, e), 3); assert.equal(faltan(e[3].metros, e[3].metros, e), 0);
+  assert.equal(porDonde(e[2].metros + 40, e), `Va en ${e[2].nombre}`); assert.equal(porDonde(e[2].metros + 70, e), `Va hacia ${e[3].nombre}`);
+  assert.deepEqual([1, 2, 3, 9].map(cuandoAvisar), [1, 1, 2, 2]);
 });

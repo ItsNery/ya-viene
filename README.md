@@ -10,18 +10,34 @@ Baja el APK más reciente de [Releases](https://github.com/ItsNery/ya-viene/rele
 
 Para montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esquema.sql` en **SQL Editor** y pon tus datos en `.env.local`, que tiene prioridad y no se sube.
 
-## Comandos
-- `npm install` y luego `npm run prueba` (lógica, datos y servidor) o `npm run tipos`.
-- `npx expo run:android` con el teléfono por USB (necesita Android Studio). Expo Go no sirve: la ubicación con pantalla apagada requiere la app compilada.
+## Desarrollo
+Necesitas Node, JDK 17 y Android Studio (o solo el SDK), y un teléfono con depuración USB o un emulador.
+
+```sh
+git clone https://github.com/ItsNery/ya-viene && cd ya-viene
+npm install
+npx expo run:android   # genera android/, compila e instala; después los cambios se ven al guardar
+npm run prueba         # lógica, datos y servidor
+npm run tipos
+```
+
+- Expo Go no sirve: la ubicación con pantalla apagada requiere la app compilada.
+- Si tienes instalada la versión de Releases, desinstálala antes: la firma es distinta.
+- `android/` se genera desde `app.json` y no se sube. Configura ahí, no a mano.
+- La app de desarrollo usa el servidor real. Para experimentar, pon otro en `.env.local`.
+- `servidor/esquema.sql` borra y vuelve a crear las tablas. En un servidor en uso, aplica solo lo que cambió.
 
 ## Cómo funciona
 - `src/linea.ts`: pega el GPS al trazo, calcula llegadas y decide cuándo dejar de compartir.
 - `src/red.ts`: planea rutas con transbordos y detecta en qué línea y sentido vas.
-- `src/viaje.ts`: comparte cada 8 segundos o más, también con la pantalla apagada.
+- `src/viaje.ts`: comparte cada 8 segundos o más, también con la pantalla apagada, y avisa antes de tu parada (`src/avisos.ts`).
+- `App.tsx` es la pantalla de viaje; `src/Tira.tsx`, el camión acercándose; `src/Lineas.tsx`, la otra pestaña.
 - `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
 
 Al servidor solo se manda a cuántos metros va el camión sobre qué línea y sentido, nunca latitud, longitud ni identidad. Se borra al bajar.
+
+También guarda a qué hora pasó el último camión por cada tramo de 250 m, sin decir cuál.
 
 Contra el abuso, el servidor guarda por separado una huella cifrada de la conexión, no la IP, y sin ligarla al viaje; se borra pasados 10 minutos, con el siguiente viaje nuevo. Además rechaza saltos imposibles, limita los viajes nuevos por conexión y solo muestra camiones que de verdad avanzan (100 m al empezar y al menos una vez cada 10 minutos).
 

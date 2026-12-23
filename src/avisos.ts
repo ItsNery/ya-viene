@@ -1,0 +1,26 @@
+// Notificación local para bajar a tiempo. No usa ningún servidor de notificaciones.
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+const CANAL = 'bajada';
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
+/** Prepara el canal y pide permiso. Falso si no se podrá avisar. */
+export async function prepararAvisos(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync(CANAL, {
+      name: 'Avisos para bajar', importance: Notifications.AndroidImportance.MAX, vibrationPattern: [0, 500, 250, 500, 250, 500], enableVibrate: true,
+    });
+    return (await Notifications.requestPermissionsAsync()).granted;
+  } catch { return false; }
+}
+
+export const avisarBajada = (parada: string, falta: number) => Notifications.scheduleNotificationAsync({
+  identifier: 'bajada', // el mismo siempre: si se repite, se reemplaza
+  content: { title: `Bajas en ${parada}`, body: falta <= 1 ? 'Es la próxima estación.' : `Faltan ${falta} estaciones.`, sound: true, color: '#1c3fc4' },
+  trigger: Platform.OS === 'android' ? { channelId: CANAL } : null,
+});
+export const quitarAviso = () => Notifications.dismissNotificationAsync('bajada').catch(() => {});

@@ -34,3 +34,5 @@ export const camiones = (con?: Conexion): Promise<Camion[]> => rpc('camiones', {
 export const compartir = (viaje: string, linea: number, sentido: number, metros: number) => rpc('compartir', { p_viaje: viaje, p_linea: linea, p_sentido: sentido, p_metros: metros });
 export const reportar = (viaje: string, tipo: string, valor: number) => rpc('reportar', { p_viaje: viaje, p_tipo: tipo, p_valor: valor });
 export const bajar = (viaje: string) => rpc('bajar', { p_viaje: viaje });
+/** Segundos desde que pasó por ahí el último camión compartido, o null. */
+export const ultimoPaso = (linea: number, sentido: number, metros: number): Promise<number | null> => rpc('ultimo_paso', { p_linea: linea, p_sentido: sentido, p_metros: metros });

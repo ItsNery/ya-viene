@@ -57,13 +57,27 @@ export function masCercana(metros: number, est: Estacion[]) {
   return est.reduce((a, b) => (Math.abs(b.metros - metros) < Math.abs(a.metros - metros) ? b : a));
 }
 
+/** Estaciones que le quedan por delante para llegar a `hasta`, contándola. */
+export const faltan = (metros: number, hasta: number, est: Estacion[]) => est.filter((e) => e.metros - metros > 60 && e.metros <= hasta).length;
+
+/** "Va en X" si está en la estación; "Va hacia X" si apenas viene. */
+export function porDonde(metros: number, est: Estacion[]) {
+  const e = est.find((x) => x.metros - metros >= -60) ?? est[est.length - 1];
+  return `Va ${Math.abs(e.metros - metros) <= 60 ? 'en' : 'hacia'} ${e.nombre}`;
+}
+
 export type Viaje = {
   id: string; linea: number; sentido: 0 | 1; destino: number; parada: string;
   max: number; hora: number; // lo más lejos que ha llegado, y cuándo
   fueraDesde: number | null;
+  avisa?: boolean; // dio permiso de notificaciones
+  avisarA?: number; // cuántas estaciones antes se avisa; ausente si ya se avisó o no hay permiso
 };
 export type Lectura = { punto: Punto; precision: number | null; hora: number };
 export type Decision = { tipo: 'enviar'; metros: number } | { tipo: 'ignorar' } | { tipo: 'terminar'; motivo: 'llegaste' | 'saliste' };
+
+/** Dos estaciones antes; en viajes cortos, una. */
+export const cuandoAvisar = (alSubir: number) => Math.max(1, Math.min(2, alSubir - 1));
 
 export const tolerancia = (precision: number | null) => 80 + Math.min(precision ?? 0, 50);
 

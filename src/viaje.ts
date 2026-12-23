@@ -2,8 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import { PermissionsAndroid, Platform } from 'react-native';
-import { decidir, type Lectura, type Viaje } from './linea';
+import { avisarBajada, prepararAvisos, quitarAviso } from './avisos';
+import { cuandoAvisar, decidir, faltan, type Lectura, type Punto, type Viaje } from './linea';
 import { sentido, type Candidata } from './red';
 import * as servidor from './servidor';
 
@@ -24,6 +24,7 @@ async function apagar() {
 export async function terminar(e: Estado, motivo: NonNullable<Estado['fin']>) {
   await guardar({ ...e, fin: motivo });
   await apagar();
+  await quitarAviso();
   await servidor.bajar(e.viaje.id).catch(() => {}); // si no hay señal, el servidor lo oculta a los 90 s
 }
 
@@ -37,6 +38,12 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA, async ({
   if (d.tipo === 'terminar') return terminar(e, d.motivo);
   if (d.tipo === 'enviar') {
     e.metros = d.metros;
+    const falta = faltan(d.metros, e.viaje.destino, sentido(e.viaje.linea, e.viaje.sentido).estaciones);
+    if (e.viaje.avisarA && falta <= e.viaje.avisarA) {
+      delete e.viaje.avisarA;
+      await guardar(e); // antes de usar la red, para no avisar dos veces
+      await avisarBajada(e.viaje.parada, falta).catch(() => {});
+    }
     try {
       await servidor.compartir(e.viaje.id, e.viaje.linea, e.viaje.sentido, d.metros);
       e.enviado = Date.now();
@@ -47,6 +54,15 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA, async ({
   await guardar(e);
 });
 
+/** Dónde está el teléfono, solo si ya había permiso. No molesta con preguntas ni errores. */
+export async function ubicarCallado(): Promise<Punto | null> {
+  try {
+    if (!(await Location.getForegroundPermissionsAsync()).granted) return null;
+    const l = (await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 200 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+    return [l.coords.latitude, l.coords.longitude];
+  } catch { return null; }
+}
+
 /** Dónde está el teléfono, pidiendo permiso si hace falta. */
 export async function ubicar(): Promise<Lectura> {
   if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Sin permiso de ubicación no se puede saber en qué camión vas.');
@@ -55,10 +71,10 @@ export async function ubicar(): Promise<Lectura> {
 }
 
 export async function subir(c: Candidata): Promise<Estado> {
-  // Si lo niega igual se comparte; solo no verá el aviso fijo.
-  if (Platform.OS === 'android' && Number(Platform.Version) >= 33) await PermissionsAndroid.request('android.permission.POST_NOTIFICATIONS');
+  const avisa = await prepararAvisos(); // si lo niega igual se comparte
   const e: Estado = {
-    viaje: { id: Crypto.randomUUID(), linea: c.s.linea, sentido: c.s.sentido, destino: c.destino.metros, parada: c.destino.nombre, max: c.metros, hora: Date.now(), fueraDesde: null },
+    viaje: { id: Crypto.randomUUID(), linea: c.s.linea, sentido: c.s.sentido, destino: c.destino.metros, parada: c.destino.nombre, max: c.metros, hora: Date.now(), fueraDesde: null,
+      avisa, ...(avisa && { avisarA: cuandoAvisar(faltan(c.metros, c.destino.metros, c.s.estaciones)) }) },
     metros: c.metros, enviado: null, fin: null,
   };
   await guardar(e);

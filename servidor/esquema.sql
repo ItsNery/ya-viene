@@ -37,6 +37,12 @@ create table privado.sal (valor text not null);
 insert into privado.sal values (gen_random_uuid()::text || gen_random_uuid()::text);
 create table privado.intentos (origen text not null, hora timestamptz not null default now());
 create index on privado.intentos (origen, hora);
+-- Cuándo pasó el último camión por cada tramo de 250 m. No dice cuál camión ni qué viaje.
+create table privado.pasos (
+  linea smallint, sentido smallint, tramo int, hora timestamptz not null,
+  primary key (linea, sentido, tramo)
+);
+alter table privado.pasos enable row level security;
 alter table privado.sal enable row level security;
 alter table privado.intentos enable row level security;
 
@@ -57,6 +63,7 @@ declare
   -- Largo de cada línea en metros, por sentido. Una prueba revisa que cuadre con src/lineas.json.
   largo int := (array[[18205, 18069], [13251, 13022], [14530, 14503], [32407, 31366]])[p_linea][p_sentido + 1];
   pasaron real;
+  avanzo timestamptz;
   o text;
 begin
   if largo is null or p_metros is null or not (p_metros between 0 and largo + 50) then
@@ -84,10 +91,17 @@ begin
   if p_metros > v.metros + 300 + 20 * pasaron or p_metros < v.metros - 600 then
     raise exception 'Ese salto no es posible';
   end if;
-  update public.viajes set metros = p_metros, visto = now(),
-    avance_metros = case when p_metros >= v.avance_metros + 100 then p_metros else v.avance_metros end,
-    avance_hora = case when p_metros >= v.avance_metros + 100 then now() else v.avance_hora end
+  avanzo := case when p_metros >= v.avance_metros + 100 then now() else v.avance_hora end;
+  update public.viajes set metros = p_metros, visto = now(), avance_hora = avanzo,
+    avance_metros = case when p_metros >= v.avance_metros + 100 then p_metros else v.avance_metros end
   where id = p_viaje;
+  if avanzo is not null then
+    insert into privado.pasos (linea, sentido, tramo, hora)
+    select p_linea, p_sentido, t, now()
+    from generate_series(floor((case when v.avance_hora is null then v.metros_inicio else v.metros end) / 250)::int + (case when v.avance_hora is null then 0 else 1 end),
+      floor(p_metros / 250)::int) t
+    on conflict (linea, sentido, tramo) do update set hora = excluded.hora;
+  end if;
 end $$;
 
 create or replace function public.reportar(p_viaje uuid, p_tipo text, p_valor int)
@@ -139,5 +153,12 @@ language sql stable security definer set search_path = '' as $$
   from grupos g group by g.linea, g.sentido, g.g;
 $$;
 
-revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones() from public;
-grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones() to anon, authenticated;
+-- Hace cuántos segundos pasó por ahí el último camión compartido; nulo si no se sabe o fue hace más de 6 horas.
+create or replace function public.ultimo_paso(p_linea int, p_sentido int, p_metros real)
+returns int language sql stable security definer set search_path = '' as $$
+  select extract(epoch from now() - hora)::int from privado.pasos
+  where linea = p_linea and sentido = p_sentido and tramo = floor(p_metros / 250)::int and hora > now() - interval '6 hours';
+$$;
+
+revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real) from public;
+grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(), public.ultimo_paso(int, int, real) to anon, authenticated;

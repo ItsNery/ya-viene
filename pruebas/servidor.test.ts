@@ -75,6 +75,20 @@ test('límites: tope de viajes nuevos por conexión', async () => {
   await dueno("do $$ begin if exists (select 1 from privado.intentos where origen like '%200.1%') then raise 'guarda la IP'; end if; end $$");
 });
 
+test('último paso: guarda cuándo pasó por cada parada, sin contar inventos', async () => {
+  const { db, comparte, pasan, dueno } = await abrir();
+  const paso = async (m: number, s = 0) => (await db.query<any>('select public.ultimo_paso(1, $1, $2) as x', [s, m])).rows[0].x;
+  await comparte(1, 0, 1000); assert.equal(await paso(1000), null, 'un envío suelto no cuenta');
+  await pasan(20); await comparte(1, 0, 1300);
+  for (const m of [1000, 1300]) assert.equal(await paso(m), 0);
+  assert.equal(await paso(1600), null); assert.equal(await paso(1000, 1), null);
+  await dueno("update privado.pasos set hora = hora - interval '10 minutes'");
+  await pasan(30); await comparte(1, 0, 1800);
+  assert.equal(await paso(1300), 600); assert.equal(await paso(1600), 0);
+  await dueno("update privado.pasos set hora = hora - interval '7 hours'"); assert.equal(await paso(1600), null);
+  await assert.rejects(db.query('select * from privado.pasos'));
+});
+
 test('el servidor conoce el largo de cada línea', () => {
   const m = sql.match(/array\[(\[.*?\])\]\)\[p_linea/)![1], largos = JSON.parse(`[${m}]`);
   for (const s of SENTIDOS) assert.equal(largos[s.linea - 1][s.sentido], Math.round(s.acum.at(-1)!), `L${s.linea} ${s.sentido}`);

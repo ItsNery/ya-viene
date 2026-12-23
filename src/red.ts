@@ -1,6 +1,6 @@
 // La red precargada: líneas, paradas, planeador y detección de línea.
 import datos from './lineas.json';
-import { acumular, distancia, proyectar, tolerancia, type Estacion, type Punto, type Sentido } from './linea';
+import { acumular, distancia, proyectar, tolerancia, VEL_BASE, type Estacion, type Punto, type Sentido } from './linea';
 
 export const SENTIDOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
   linea: l.id, sentido: i as 0 | 1, hacia: s.hacia, traza: s.traza as Punto[], acum: acumular(s.traza as Punto[]), estaciones: s.estaciones,
@@ -54,6 +54,25 @@ export function planear(de: Parada, a: Parada): Tramo[] | null {
   return viajes.length ? viajes : null;
 }
 export const caminata = (a: Tramo, b: Tramo) => distancia(pt(a.baja), pt(b.sube));
+
+/** Segundos de viaje, con las caminatas pero sin las esperas. */
+export const duracion = (r: Tramo[]) => r.reduce((x, t, i) => x + (t.baja.metros - t.sube.metros) / VEL_BASE + (i ? caminata(r[i - 1], t) / 1.2 : 0), 0);
+
+/** Acomoda la ruta a donde estás. En tu destino la voltea; si no, sube en la parada cercana que más convenga. Null si no hay cambio útil. */
+export function rutaDesde(p: Punto, de: Parada, a: Parada): [Parada, Parada] | null {
+  const lejos = (q: Parada) => distancia(p, pt(q));
+  if (lejos(a) < 400 && lejos(a) < lejos(de)) return [a, de];
+  const cerca = PARADAS.filter((q) => q.id !== a.id && lejos(q) < 1500), min = Math.min(...cerca.map(lejos));
+  let mejor: Parada | null = null, costo = Infinity;
+  for (const q of cerca) {
+    if (lejos(q) > min + 300) continue;
+    const r = planear(q, a);
+    if (!r) continue;
+    const c = lejos(q) / 1.2 + duracion(r) + 300 * (r.length - 1);
+    if (c < costo) { mejor = q; costo = c; }
+  }
+  return mejor && [mejor, a];
+}
 
 export type Candidata = { s: Sentido; metros: number; destino: Estacion; lejos: number };
 
