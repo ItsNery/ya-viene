@@ -23,13 +23,15 @@ Para montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esquema.s
 
 Al servidor solo se manda a cuántos metros va el camión sobre qué línea y sentido, nunca latitud, longitud ni identidad. Se borra al bajar.
 
+Contra el abuso, el servidor guarda por separado una huella cifrada de la conexión, no la IP, y sin ligarla al viaje; se borra pasados 10 minutos, con el siguiente viaje nuevo. Además rechaza saltos imposibles, limita los viajes nuevos por conexión y solo muestra camiones que de verdad avanzan (100 m al empezar y al menos una vez cada 10 minutos).
+
 ## Límites conocidos
 - Dos camiones pegados, a menos de 150 m, se ven como uno.
 - La velocidad inicial de 17 km/h es un supuesto (`VEL_BASE`); hay que medirla en viajes reales.
 - El ramal a Limones de la Línea 2 no está incluido.
 - Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
 - Los colores de las líneas son nuestros, no los oficiales.
-- Cualquiera con la clave puede mandar posiciones falsas. Antes de abrirla al público faltan límites por usuario.
+- Los límites del servidor frenan el abuso fácil, pero alguien que programe un recorrido creíble todavía puede simular un camión.
 - Las versiones que se repartan deben ir firmadas siempre con la misma llave propia. La llave nunca va en el repositorio.
 
 ## Licencia y datos

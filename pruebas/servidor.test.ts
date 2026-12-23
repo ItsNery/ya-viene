@@ -2,27 +2,80 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { SENTIDOS } from '../src/red';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-test('servidor: agrupa, reporta, caduca y protege', async () => {
+const sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');
+async function abrir() {
   const db = new PGlite();
   await db.exec('create role anon; create role authenticated;');
-  const sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');
   await db.exec(sql); await db.exec(sql);
+  const dueno = async (q: string) => { await db.exec('reset role'); await db.exec(q); await db.exec('set role anon'); };
   await db.exec('set role anon');
-  const sube = (n: number, s: number, m: number, l = 1) => db.query('select public.compartir($1,$2,$3,$4)', [id(n), l, s, m]);
+  const comparte = (n: number, s: number, m: number, l = 1) => db.query('select public.compartir($1,$2,$3,$4)', [id(n), l, s, m]);
+  const pasan = (seg: number) => dueno(`update public.viajes set visto = visto - interval '${seg} seconds', inicio = inicio - interval '${seg} seconds', avance_hora = avance_hora - interval '${seg} seconds'; update privado.intentos set hora = hora - interval '${seg} seconds'`);
   const ver = async () => (await db.query<any>('select * from public.camiones() order by linea, sentido, metros')).rows;
-  await sube(1, 1, 1000); await sube(2, 1, 1100); await sube(3, 1, 3000); await sube(4, 0, 1050); await sube(5, 1, 1050, 3);
+  const desde = (ip: string) => db.query("select set_config('request.headers', $1, false)", [JSON.stringify({ 'cf-connecting-ip': ip })]);
+  return { db, dueno, comparte, pasan, ver, desde };
+}
+
+test('servidor: agrupa, reporta, caduca y protege', async () => {
+  const { db, dueno, comparte, pasan, ver } = await abrir();
+  const todos = [[1, 1, 1000, 1], [2, 1, 1100, 1], [3, 1, 3000, 1], [4, 0, 1050, 1], [5, 1, 1050, 3]];
+  for (const [n, s, m, l] of todos) await comparte(n, s, m - 100, l);
+  await pasan(10);
+  for (const [n, s, m, l] of todos) await comparte(n, s, m, l);
   await db.query('select public.reportar($1,$2,$3)', [id(1), 'lleno', 2]);
   let c = await ver();
   assert.deepEqual(c.map((x) => [x.sentido, x.personas]), [[0, 1], [1, 2], [1, 1], [1, 1]]);
   assert.equal(c[1].reportes.lleno.valor, 2); assert.equal(c[1].velocidad, null);
   assert.ok(!JSON.stringify(c).includes(id(1)), 'no filtra el id del viaje');
   await assert.rejects(db.query('select * from public.viajes'));
-  await assert.rejects(sube(9, 5, 10));
-  await db.exec("reset role; update public.reportes set hora = now() - interval '11 minutes'; update public.viajes set inicio = now() - interval '200 seconds', metros_inicio = 2000 where metros = 3000; set role anon");
+  await assert.rejects(comparte(9, 5, 10));
+  await dueno("update public.reportes set hora = now() - interval '11 minutes'; update public.viajes set inicio = now() - interval '200 seconds', metros_inicio = 2000 where metros = 3000");
   c = await ver();
   assert.deepEqual(c[1].reportes, {}); assert.ok(Math.abs(c[2].velocidad - 5) < 0.1);
   await db.query('select public.bajar($1)', [id(3)]);
-  await db.exec("reset role; update public.viajes set visto = now() - interval '2 minutes' where sentido = 0 or linea = 3; set role anon");
+  await dueno("update public.viajes set visto = now() - interval '2 minutes' where sentido = 0 or linea = 3");
   assert.equal((await ver()).length, 1);
+});
+
+test('límites: movimiento creíble, camiones quietos y posiciones imposibles', async () => {
+  const { db, comparte, pasan, ver } = await abrir();
+  await comparte(1, 0, 1000);
+  assert.equal((await ver()).length, 0, 'un solo envío no pone un camión');
+  await pasan(8); await comparte(1, 0, 1060);
+  assert.equal((await ver()).length, 0);
+  await pasan(8); await comparte(1, 0, 1120);
+  assert.equal((await ver()).length, 1);
+  await pasan(8); await assert.rejects(comparte(1, 0, 9000), /salto/);
+  await assert.rejects(comparte(1, 0, 100), /salto/);
+  await assert.rejects(comparte(1, 1, 1130), /cambia de línea/);
+  await pasan(300); await comparte(1, 0, 4000); // cinco minutos sin señal
+  assert.equal((await ver())[0].metros, 4000);
+  for (let i = 0; i < 11; i++) { await pasan(60); await comparte(1, 0, 4010); }
+  assert.equal((await ver()).length, 0, 'quieto más de 10 minutos ya no se muestra');
+  await comparte(1, 0, 4010); await pasan(8); await comparte(1, 0, 4150);
+  assert.equal((await ver()).length, 1, 'vuelve si se mueve');
+  await assert.rejects(comparte(2, 0, 18300), /no existe/); await assert.rejects(comparte(2, 0, NaN)); await assert.rejects(comparte(2, 0, 10, 7));
+  await assert.rejects(db.query('select public.reportar($1,$2,$3)', [id(77), 'lleno', 1]), /Solo opina/);
+  await assert.rejects(db.query('select public.reportar($1,$2,$3)', [id(1), 'wifi', 2]));
+});
+
+test('límites: tope de viajes nuevos por conexión', async () => {
+  const { db, dueno, comparte, pasan, desde } = await abrir();
+  await desde('200.1.2.3');
+  for (let i = 0; i < 40; i++) await comparte(i, 0, 500);
+  await assert.rejects(comparte(100, 0, 500), /Demasiados/);
+  await pasan(8); await comparte(1, 0, 550); // los que ya iban siguen
+  await desde('200.1.2.4'); await comparte(101, 0, 500);
+  for (let i = 0; i < 40; i++) { await desde(`2806:10:20:30::${i + 1}`); await comparte(200 + i, 0, 500); }
+  await desde('2806:10:20:30:ffff::1'); await assert.rejects(comparte(300, 0, 500), /Demasiados/, 'cambiar de IPv6 en la misma red no sirve');
+  await pasan(601); await desde('200.1.2.3'); await comparte(100, 0, 500);
+  await assert.rejects(db.query('select * from privado.intentos')); await assert.rejects(db.query('select privado.origen()'));
+  await dueno("do $$ begin if exists (select 1 from privado.intentos where origen like '%200.1%') then raise 'guarda la IP'; end if; end $$");
+});
+
+test('el servidor conoce el largo de cada línea', () => {
+  const m = sql.match(/array\[(\[.*?\])\]\)\[p_linea/)![1], largos = JSON.parse(`[${m}]`);
+  for (const s of SENTIDOS) assert.equal(largos[s.linea - 1][s.sentido], Math.round(s.acum.at(-1)!), `L${s.linea} ${s.sentido}`);
 });
