@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cuandoAvisar, decidir, distancia, faltan, indice, llegada, porDonde, segundosEntre, VEL_BASE, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
-import { aPie, detectar, duracion, filas, hayServicio, yEnMapa, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido, soloHacia } from '../src/red';
+import { aPie, detectar, duracion, hayServicio, yEnMapa, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido, renglones } from '../src/red';
 const en = (s: Sentido, m: number): Punto => {
   const i = Math.max(1, s.acum.findIndex((x) => x >= m)), t = (m - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
   return [0, 1].map((k) => s.traza[i - 1][k] + t * (s.traza[i][k] - s.traza[i - 1][k])) as Punto;
@@ -65,8 +65,8 @@ test('duración y avisos', () => {
 });
 test('mapa: cada parada una vez, y los camiones avanzan en su sentido', () => {
   for (const l of [1, 2, 3, 4]) {
-    const f = filas(l); assert.equal(new Set(f).size, f.length);
-    for (const s of [0, 1] as const) { const e = sentido(l, s).estaciones; for (const x of e) assert.ok(f.includes(x.nombre)); let antes = s ? Infinity : -1;
+    const f = renglones(l);
+    for (const s of [0, 1] as const) { const e = sentido(l, s).estaciones; assert.deepEqual(f.map((r) => r[s]).filter(Boolean), (s ? [...e].reverse() : e).map((x) => x.nombre)); let antes = s ? Infinity : -1;
       for (const x of e) { const y = yEnMapa({ linea: l, sentido: s, metros: x.metros }); assert.ok(s ? y < antes : y > antes, `L${l} ${s} ${x.nombre}`); antes = y; } }
   }
   const e = sentido(1, 0).estaciones; assert.equal(indice((e[3].metros + e[4].metros) / 2, e), 3.5); assert.equal(indice(99999, e), e.length - 1);
@@ -80,13 +80,14 @@ test('horario de Puebla y tiempos medidos', () => {
 });
 test('Línea 2: estaciones de un solo sentido, y de una Diagonal a la otra no se sigue a bordo', () => {
   const p = (n: string) => parada(`2|${n}`)!, r = (a: string, b: string) => planear(p(a), p(b))!;
-  assert.deepEqual(['Diagonal Poniente', 'Esperanza', 'Zaragoza', 'Diagonal Oriente', 'Nacozari', 'IMSS', 'Olivos'].map((n) => soloHacia(2, n)), [0, 0, 0, 1, 1, 1, null]);
-  for (const l of [1, 3, 4]) assert.ok(filas(l).every((n) => soloHacia(l, n) === null));
+  assert.deepEqual(renglones(2).filter(([a, b]) => a !== b), [['Diagonal Poniente', 'Diagonal Oriente'], ['Esperanza', 'Nacozari'], ['Zaragoza', 'IMSS']]);
+  for (const l of [1, 3, 4]) assert.ok(renglones(l).every(([a, b]) => a === b));
   assert.equal(sentido(2, 0).estaciones[0].nombre, 'Diagonal Poniente');
   let [t] = r('Diagonal Poniente', 'IMSS'); assert.equal(t.baja.nombre, 'Zaragoza'); assert.ok(Math.abs(aPie(p('IMSS'), t.baja) - 183) < 15);
   [t] = r('Diagonal Oriente', 'Olivos'); assert.equal(t.sube.nombre, 'Diagonal Poniente'); assert.ok(aPie(p('Diagonal Oriente'), t.sube) > 250);
   [t] = r('Zaragoza', 'Nacozari'); assert.equal(t.sube.nombre, 'IMSS');
   [t] = r('IMSS', 'Diagonal Oriente'); assert.deepEqual([t.sube.nombre, t.baja.nombre], ['IMSS', 'Diagonal Oriente']); assert.equal(aPie(p('IMSS'), t.sube), 0);
   assert.equal(planear(p('Diagonal Oriente'), p('Diagonal Poniente')), null);
-  for (const a of filas(2)) for (const b of filas(2)) for (const x of planear(p(a), p(b)) ?? []) assert.ok(!(x.sube.nombre.startsWith('Diagonal') && x.baja.nombre.startsWith('Diagonal')), a + b);
+  const todas = PARADAS.filter((q) => q.linea === 2);
+  for (const a of todas) for (const b of todas) for (const x of planear(a, b) ?? []) assert.ok(!(x.sube.nombre.startsWith('Diagonal') && x.baja.nombre.startsWith('Diagonal')), a.id + b.id);
 });

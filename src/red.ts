@@ -12,19 +12,23 @@ export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23
 /** Puebla está siempre en UTC-6. */
 export const hayServicio = (linea: number, ms: number) => { const h = new Date(ms - 6 * 3600000).getUTCHours(); return h >= HORARIO[linea][0] && h < HORARIO[linea][1]; };
 
-/** Paradas de una línea en el orden del sentido 0, con las que solo existen de regreso en su lugar. */
-const hechas: Record<number, string[]> = {};
-export const filas = (linea: number) => (hechas[linea] ??= (() => {
-  const f = sentido(linea, 0).estaciones.map((e) => e.nombre);
-  let pos = -1;
-  for (const e of [...sentido(linea, 1).estaciones].reverse()) { const i = f.indexOf(e.nombre); if (i >= 0) pos = i; else f.splice(++pos, 0, e.nombre); }
-  return f;
+/** Un renglón del mapa: la parada del sentido 0 y la del sentido 1. Casi siempre es la misma; si no, son pareja, una de cada lado. */
+export type Renglon = [string | null, string | null];
+const hechos: Record<number, Renglon[]> = {};
+export const renglones = (linea: number) => (hechos[linea] ??= (() => {
+  const ida = sentido(linea, 0).estaciones.map((e) => e.nombre), vuelta = sentido(linea, 1).estaciones.map((e) => e.nombre).reverse(), r: Renglon[] = [];
+  let i = 0, j = 0;
+  for (const n of [...ida.filter((x) => vuelta.includes(x)), null]) {
+    const a = n === null ? ida.length : ida.indexOf(n), b = n === null ? vuelta.length : vuelta.indexOf(n);
+    for (; i < a || j < b; i++, j++) r.push([i < a ? ida[i] : null, j < b ? vuelta[j] : null]);
+    if (n !== null) r.push([n, n]);
+    i = a + 1; j = b + 1;
+  }
+  return r;
 })());
-/** Sentido en que para el camión en esa estación, si solo es uno. */
-export const soloHacia = (linea: number, nombre: string): 0 | 1 | null => { const [a, b] = ([0, 1] as const).map((s) => sentido(linea, s).estaciones.some((e) => e.nombre === nombre)); return a && b ? null : a ? 0 : 1; };
 /** Renglón del mapa en que va un camión, con decimales. */
 export function yEnMapa(c: { linea: number; sentido: 0 | 1; metros: number }) {
-  const est = sentido(c.linea, c.sentido).estaciones, x = indice(c.metros, est), i = Math.floor(x), f = filas(c.linea);
+  const est = sentido(c.linea, c.sentido).estaciones, x = indice(c.metros, est), i = Math.floor(x), f = renglones(c.linea).map((r) => r[c.sentido]);
   const a = f.indexOf(est[i].nombre), b = f.indexOf(est[Math.min(i + 1, est.length - 1)].nombre);
   return a + (x - i) * (b - a);
 }
