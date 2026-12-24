@@ -1,4 +1,4 @@
--- Estaciones de las líneas 2 y 4 donde el camión solo para en un sentido. Correr una vez, si tu servidor es anterior a la 0.5.0.
+-- Estaciones de las líneas 2 y 4 donde el camión solo para en un sentido. Correr una vez, si tu servidor es anterior a la 0.4.2.
 -- La app 0.4 sigue funcionando igual: solo manda línea, sentido y metros.
 begin;
 create temp table nuevas on commit drop as

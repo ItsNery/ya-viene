@@ -90,7 +90,13 @@ export async function revivir() {
   if (!e || e.fin) return;
   if (Date.now() - Math.max(e.enviado ?? 0, e.viaje.hora) > 30 * 60000) return terminar(e, 'saliste');
   await apagar(); // hace falta: si ya está registrada, el servicio detenido no se vuelve a prender
-  await encender();
+  // Android la rechaza si la app todavía no está del todo al frente: se insiste unos segundos.
+  for (let i = 1; ; i++) {
+    try { return await encender(); } catch (x) { if (i === 5) throw x; }
+    await new Promise((r) => setTimeout(r, 1000));
+    const y = await leer();
+    if (y?.viaje.id !== e.viaje.id || y.fin) return; // se bajó mientras tanto
+  }
 }
 
 export async function subir(c: Candidata): Promise<Estado> {
