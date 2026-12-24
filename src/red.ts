@@ -41,7 +41,10 @@ for (const s of SENTIDOS) for (const e of s.estaciones) {
 }
 export const parada = (id: string) => PARADAS.find((p) => p.id === id);
 const pt = (e: { lat: number; lon: number }): Punto => [e.lat, e.lon];
-export const paradaCercana = (p: Punto) => PARADAS.map((q) => ({ q, d: distancia(p, pt(q)) })).reduce((a, b) => (b.d < a.d ? b : a));
+/** Metros a una parada, por el lado que quede más cerca: en la Línea 4 los dos andenes llegan a estar a 290 m. */
+const andenes = new Map(PARADAS.map((q) => [q.id, SENTIDOS.filter((s) => s.linea === q.linea).flatMap((s) => s.estaciones.filter((e) => e.nombre === q.nombre).map(pt))]));
+const hastaParada = (p: Punto, q: Parada) => Math.min(...andenes.get(q.id)!.map((x) => distancia(p, x)));
+export const paradaCercana = (p: Punto) => PARADAS.map((q) => ({ q, d: hastaParada(p, q) })).reduce((a, b) => (b.d < a.d ? b : a));
 
 export type Tramo = { linea: number; sentido: 0 | 1; sube: Estacion; baja: Estacion };
 const CAMINAR = 300; // metros máximos entre paradas para cambiar de línea o de Diagonal
@@ -93,7 +96,7 @@ export const duracion = (r: Tramo[], m: Medidos = {}) => r.reduce((x, t, i) => x
 
 /** Acomoda la ruta a donde estás. En tu destino la voltea; si no, sube en la parada cercana que más convenga. Null si no hay cambio útil. */
 export function rutaDesde(p: Punto, de: Parada, a: Parada): [Parada, Parada] | null {
-  const lejos = (q: Parada) => distancia(p, pt(q));
+  const lejos = (q: Parada) => hastaParada(p, q);
   if (lejos(a) < 400 && lejos(a) < lejos(de)) return [a, de];
   const cerca = PARADAS.filter((q) => q.id !== a.id && lejos(q) < 1500), min = Math.min(...cerca.map(lejos));
   let mejor: Parada | null = null, costo = Infinity;

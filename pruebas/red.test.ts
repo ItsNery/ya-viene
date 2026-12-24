@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cuandoAvisar, decidir, distancia, faltan, indice, llegada, porDonde, segundosEntre, VEL_BASE, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
-import { aPie, detectar, duracion, hayServicio, yEnMapa, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido, renglones } from '../src/red';
+import { aPie, detectar, duracion, hayServicio, yEnMapa, PARADAS, parada, paradaCercana, planear, rutaDesde, SENTIDOS, sentido, renglones } from '../src/red';
 const en = (s: Sentido, m: number): Punto => {
   const i = Math.max(1, s.acum.findIndex((x) => x >= m)), t = (m - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
   return [0, 1].map((k) => s.traza[i - 1][k] + t * (s.traza[i][k] - s.traza[i - 1][k])) as Punto;
@@ -90,4 +90,8 @@ test('Línea 2: estaciones de un solo sentido, y de una Diagonal a la otra no se
   assert.equal(planear(p('Diagonal Oriente'), p('Diagonal Poniente')), null);
   const todas = PARADAS.filter((q) => q.linea === 2);
   for (const a of todas) for (const b of todas) for (const x of planear(a, b) ?? []) assert.ok(!(x.sube.nombre.startsWith('Diagonal') && x.baja.nombre.startsWith('Diagonal')), a.id + b.id);
+});
+test('la parada más cercana reconoce los dos andenes', () => {
+  for (const s of SENTIDOS) for (const e of s.estaciones) { const { q, d } = paradaCercana([e.lat, e.lon]); assert.ok(d < 1 && (q.linea !== s.linea || q.nombre === e.nombre), `L${s.linea} ${s.hacia} ${e.nombre}: ${q.id} ${d}`); }
+  assert.equal(paradaCercana([sentido(4, 1).estaciones.find((e) => e.nombre === 'Atlixco')!].map((e) => [e.lat, e.lon] as Punto)[0]).q.id, '4|Atlixco');
 });
