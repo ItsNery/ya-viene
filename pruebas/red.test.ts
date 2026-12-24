@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cuandoAvisar, decidir, distancia, faltan, indice, llegada, porDonde, segundosEntre, VEL_BASE, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
-import { detectar, duracion, filas, hayServicio, yEnMapa, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido } from '../src/red';
+import { aPie, detectar, duracion, filas, hayServicio, yEnMapa, PARADAS, parada, planear, rutaDesde, SENTIDOS, sentido, soloHacia } from '../src/red';
 const en = (s: Sentido, m: number): Punto => {
   const i = Math.max(1, s.acum.findIndex((x) => x >= m)), t = (m - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
   return [0, 1].map((k) => s.traza[i - 1][k] + t * (s.traza[i][k] - s.traza[i - 1][k])) as Punto;
@@ -77,4 +77,16 @@ test('horario de Puebla y tiempos medidos', () => {
   assert.ok(Math.abs(segundosEntre(100, 1100, 5) - 200) < 1e-6);
   assert.equal(segundosEntre(0, 500, 5, (t) => (t === 0 ? 100 : undefined)), 150);
   assert.ok(Math.abs(llegada({ metros: 125, hace: 10, velocidad: null }, 250, () => 60)! - 20) < 1e-6); assert.ok(VEL_BASE > 4);
+});
+test('Línea 2: estaciones de un solo sentido, y de una Diagonal a la otra no se sigue a bordo', () => {
+  const p = (n: string) => parada(`2|${n}`)!, r = (a: string, b: string) => planear(p(a), p(b))!;
+  assert.deepEqual(['Diagonal Poniente', 'Esperanza', 'Zaragoza', 'Diagonal Oriente', 'Nacozari', 'IMSS', 'Olivos'].map((n) => soloHacia(2, n)), [0, 0, 0, 1, 1, 1, null]);
+  for (const l of [1, 3, 4]) assert.ok(filas(l).every((n) => soloHacia(l, n) === null));
+  assert.equal(sentido(2, 0).estaciones[0].nombre, 'Diagonal Poniente');
+  let [t] = r('Diagonal Poniente', 'IMSS'); assert.equal(t.baja.nombre, 'Zaragoza'); assert.ok(Math.abs(aPie(p('IMSS'), t.baja) - 183) < 15);
+  [t] = r('Diagonal Oriente', 'Olivos'); assert.equal(t.sube.nombre, 'Diagonal Poniente'); assert.ok(aPie(p('Diagonal Oriente'), t.sube) > 250);
+  [t] = r('Zaragoza', 'Nacozari'); assert.equal(t.sube.nombre, 'IMSS');
+  [t] = r('IMSS', 'Diagonal Oriente'); assert.deepEqual([t.sube.nombre, t.baja.nombre], ['IMSS', 'Diagonal Oriente']); assert.equal(aPie(p('IMSS'), t.sube), 0);
+  assert.equal(planear(p('Diagonal Oriente'), p('Diagonal Poniente')), null);
+  for (const a of filas(2)) for (const b of filas(2)) for (const x of planear(p(a), p(b)) ?? []) assert.ok(!(x.sube.nombre.startsWith('Diagonal') && x.baja.nombre.startsWith('Diagonal')), a + b);
 });

@@ -12,6 +12,8 @@ L = [  # id, archivo, trazos de ida y de regreso, y a dónde va cada uno
 FIJOS = {'Villas Periérico': 'Villas Periférico', 'Heroes': 'Héroes', 'Finsa': 'FINSA', 'Parque Finsa': 'Parque FINSA', 'Cfe San Lorenzo': 'CFE San Lorenzo',
          'Villas Perierico': 'Villas Periférico', 'Recta A Cholula': 'Recta a Cholula', '16 De Septiembre': '16 de Septiembre', 'Hospital De La Mujer': 'Hospital de la Mujer',
          'Atlixcayotl': 'Atlixcáyotl', 'Tunel 5 de mayo': 'Túnel 5 de Mayo', 'Sanctorum': 'Sanctórum', 'Diagonal Ote.': 'Diagonal Oriente', 'Diagonal Pte.': 'Diagonal Poniente'}
+# El KMZ pone todas las estaciones en los dos sentidos, pero en estas el camión solo para en uno (visto en la calle).
+NO_PARA = {(2, 'Margaritas'): {'Diagonal Oriente', 'IMSS'}, (2, 'Diagonal'): {'Zaragoza'}}
 t = lambda e: e.tag.split('}')[-1]
 K = 111320; C = math.cos(math.radians(19.05))
 xy = lambda p: (p[1] * K * C, p[0] * K)
@@ -56,7 +58,7 @@ for id_, archivo, *sentidos in L:
         for n, p in puntos:
             (m, d), total = minimos(p, T); nm = nombre(n, id_)
             if nm not in E or d < E[nm][1]: E[nm] = (m, d, p)
-        usa = sorted(((m, d, n, p) for n, (m, d, p) in E.items() if d < 80), key=lambda x: x[0])
+        usa = sorted(((m, d, n, p) for n, (m, d, p) in E.items() if d < 80 and n not in NO_PARA.get((id_, hacia), ())), key=lambda x: x[0])
         if '-v' in sys.argv: print(f'-> {hacia} {total/1000:.1f} km, {len(T)} pts:', ', '.join(f'{n} {m:.0f}({d:.0f})' for m, d, n, _ in usa), '\n   FUERA:', [(n, round(d)) for n, (m, d, _) in E.items() if d >= 80])
         S.append({'hacia': hacia, 'traza': [[round(a, 5), round(b, 5)] for a, b in T], 'estaciones': [{'nombre': n, 'lat': round(p[0], 5), 'lon': round(p[1], 5), 'metros': round(m)} for m, _, n, p in usa]})
     salida.append({'id': id_, 'sentidos': S})

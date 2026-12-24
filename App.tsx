@@ -11,15 +11,16 @@ import { Escena } from './src/Escena';
 import { Lineas } from './src/Lineas';
 import { MapaLinea } from './src/MapaLinea';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
-import { caminata, detectar, duracion, hayServicio, HORARIO, medidosDe, parada, planear, rutaDesde, sentido, type Candidata, type Medidos, type Parada } from './src/red';
+import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, medidosDe, parada, planear, rutaDesde, sentido, type Candidata, type Medidos, type Parada } from './src/red';
 import * as servidor from './src/servidor';
 import * as version from './src/version';
 import { Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, Text, texto, useTema } from './src/ui';
-import { leer, olvidar, subir, terminar, ubicar, ubicarCallado, type Estado } from './src/viaje';
+import { leer, olvidar, revivir, subir, terminar, ubicar, ubicarCallado, type Estado } from './src/viaje';
 
 type Lugar = 'casa' | 'trabajo';
 const LUGARES = [['casa', 'Casa'], ['trabajo', 'Trabajo']] as const;
 const TITULO = { de: '¿Dónde estás?', a: '¿A dónde vas?', casa: '¿Qué parada queda cerca de tu casa?', trabajo: '¿Qué parada queda cerca de tu trabajo?' };
+const redondo = (m: number) => Math.max(10, Math.round(m / 10) * 10);
 const FIN = { llegaste: 'Llegaste', saliste: 'Te alejaste de la ruta', bajaste: 'Te bajaste' };
 
 function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues }: { nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
@@ -153,7 +154,8 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
         {en && v ? <>
           {falta <= 2 && <Text style={s.aviso}>Prepárate, ya casi es tu parada.</Text>}
           <Text style={s.h2}>{en.enviado && ahora - en.enviado < 60000 ? 'Estás compartiendo este camión' : 'Buscando señal para compartir'}</Text>
-          <Text style={s.suave}>Los demás ven el camión, nunca a ti. {v.avisa ? 'Puedes apagar la pantalla: te avisamos antes de tu parada.' : 'Puedes apagar la pantalla, pero sin permiso de notificaciones no te podemos avisar antes de tu parada.'}</Text>
+          {en.enviado && <Text style={s.suave}>Última posición enviada hace {Math.max(1, Math.round((ahora - en.enviado) / 1000)) < 90 ? `${Math.max(1, Math.round((ahora - en.enviado) / 1000))} s` : `${Math.round((ahora - en.enviado) / 60000)} min`}.</Text>}
+          <Text style={s.suave}>Los demás ven el camión, nunca a ti. {v.avisa ? 'Puedes apagar la pantalla o cerrar la app: te avisamos antes de tu parada.' : 'Puedes apagar la pantalla, pero sin permiso de notificaciones no te podemos avisar antes de tu parada.'}</Text>
           <View style={s.corte}>{pregunta ? <><View><Text style={s.h2}>{pregunta.texto}</Text><Text style={s.suave}>Opcional. Le sirve a los que esperan.</Text></View>
             {pregunta.op.map((o, i) => <Boton key={o} t={o} off={ocupado || !en.enviado} onPress={() => hacer(async () => { await servidor.reportar(v.id, pregunta.tipo, i); setResp([...resp, pregunta.tipo]); })} />)}
             <Pressable accessibilityRole="button" accessibilityLabel="Saltar esta pregunta" disabled={ocupado} onPress={() => setResp([...resp, pregunta.tipo])} style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}><Text style={[s.botonT, { color: c.linea(linea) }]}>Saltar</Text></Pressable></>
@@ -169,8 +171,8 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
             : t && <Boton linea={linea} t={ocupado ? 'Buscando tu ubicación…' : vienen[0] ? 'Ya me subí a este camión' : 'Ya me subí'} off={ocupado} onPress={meSubi} />}
           {vienen[0] && tramos && <Text style={s.suave}>Una vez arriba, tu viaje dura unos {dura}.</Text>}
           {tramos?.map((x, i) => <View key={i} style={s.tramo}><Chip linea={x.linea} /><View style={{ flex: 1 }}>
-            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? `Camina unos ${Math.max(10, Math.round(caminata(tramos[i - 1], x) / 10) * 10)} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
-            <Text style={s.suave}>Hacia {sentido(x.linea, x.sentido).hacia}. Baja en {x.baja.nombre}.</Text></View></View>)}
+            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
+            <Text style={s.suave}>Hacia {sentido(x.linea, x.sentido).hacia}. Baja en {x.baja.nombre}{i === tramos.length - 1 && aPie(a, x.baja) ? ` y camina unos ${redondo(aPie(a, x.baja))} m a ${a.nombre}` : ''}.</Text></View></View>)}
           {vienen.length > 1 && <Text style={[s.h2, { marginTop: 14, marginBottom: 2 }]}>Los que siguen</Text>}
           {vienen.slice(1, 5).map(({ c, seg }) => <View key={c.id} style={s.sig}>
             <Text style={s.sigN}>{minutos(seg)}</Text>
@@ -190,7 +192,7 @@ function Principal() {
   const [nueva, setNueva] = useState<string | null>(null), buscado = useRef(0);
   const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<'viaje' | 'lineas'>('viaje');
   const [lista, setLista] = useState<Camion[]>([]), [bajado, setBajado] = useState(0), [ahora, setAhora] = useState(Date.now()), [viaje, setViaje] = useState<Estado | null>(null);
-  useEffect(() => { servidor.conexion().then((c) => setListo(!!c)); }, []);
+  useEffect(() => { servidor.conexion().then((c) => setListo(!!c)); revivir().catch(() => {}); }, []);
   const refrescar = useCallback(async () => {
     if (Date.now() - medido.current > 30 * 60000) { medido.current = Date.now(); servidor.tiempos().then(setMedidos).catch(() => { medido.current = 0; }); }
     if (Date.now() - buscado.current > 6 * 3600000) { buscado.current = Date.now(); version.buscar().then(setNueva).catch(() => {}); }

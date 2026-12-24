@@ -20,6 +20,8 @@ export const filas = (linea: number) => (hechas[linea] ??= (() => {
   for (const e of [...sentido(linea, 1).estaciones].reverse()) { const i = f.indexOf(e.nombre); if (i >= 0) pos = i; else f.splice(++pos, 0, e.nombre); }
   return f;
 })());
+/** Sentido en que para el camión en esa estación, si solo es uno. */
+export const soloHacia = (linea: number, nombre: string): 0 | 1 | null => { const [a, b] = ([0, 1] as const).map((s) => sentido(linea, s).estaciones.some((e) => e.nombre === nombre)); return a && b ? null : a ? 0 : 1; };
 /** Renglón del mapa en que va un camión, con decimales. */
 export function yEnMapa(c: { linea: number; sentido: 0 | 1; metros: number }) {
   const est = sentido(c.linea, c.sentido).estaciones, x = indice(c.metros, est), i = Math.floor(x), f = filas(c.linea);
@@ -38,7 +40,7 @@ const pt = (e: { lat: number; lon: number }): Punto => [e.lat, e.lon];
 export const paradaCercana = (p: Punto) => PARADAS.map((q) => ({ q, d: distancia(p, pt(q)) })).reduce((a, b) => (b.d < a.d ? b : a));
 
 export type Tramo = { linea: number; sentido: 0 | 1; sube: Estacion; baja: Estacion };
-const CAMINAR = 250; // metros máximos entre paradas para cambiar de línea
+const CAMINAR = 300; // metros máximos entre paradas para cambiar de línea o de Diagonal
 const nodos = SENTIDOS.flatMap((s) => s.estaciones.map((e, k) => ({ s, e, k })));
 const vecinos = nodos.map((n, i) => {
   const v: { j: number; costo: number }[] = [];
@@ -71,9 +73,13 @@ export function planear(de: Parada, a: Parada): Tramo[] | null {
     else tramos.push({ linea: n.s.linea, sentido: n.s.sentido, sube: n.e, baja: n.e });
   }
   const viajes = tramos.filter((t) => t.sube !== t.baja);
+  const directo = viajes.length === 1 && viajes[0].linea === de.linea && viajes[0].sube.nombre === de.nombre && viajes[0].baja.nombre === a.nombre;
+  if (!directo && distancia(pt(de), pt(a)) <= CAMINAR) return null; // queda a unos pasos: mejor caminar
   return viajes.length ? viajes : null;
 }
 export const caminata = (a: Tramo, b: Tramo) => distancia(pt(a.baja), pt(b.sube));
+/** Metros a pie entre la parada que elegiste y la estación donde sí para el camión en ese sentido. 0 si es la misma. */
+export const aPie = (p: Parada, e: Estacion) => (p.nombre === e.nombre ? 0 : distancia(pt(p), pt(e)));
 
 /** Segundos de viaje, con las caminatas pero sin las esperas. */
 /** Tiempos medidos de todas las líneas, con la clave línea|sentido|tramo. */

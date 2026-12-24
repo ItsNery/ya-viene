@@ -70,6 +70,29 @@ export async function ubicar(): Promise<Lectura> {
   return { punto: [l.coords.latitude, l.coords.longitude], precision: l.coords.accuracy, hora: l.timestamp };
 }
 
+const encender = () => Location.startLocationUpdatesAsync(TAREA, {
+  accuracy: Location.Accuracy.High,
+  timeInterval: 8000,
+  distanceInterval: 0,
+  pausesUpdatesAutomatically: false,
+  showsBackgroundLocationIndicator: true,
+  foregroundService: {
+    notificationTitle: 'Compartiendo tu camión',
+    notificationBody: 'Sigue aunque cierres la app. Se apaga solo al llegar.',
+    notificationColor: '#1c3fc4',
+    killServiceOnDestroy: false, // deslizar la app para cerrarla no corta el viaje,
+  },
+});
+
+/** Al abrir la app a medio viaje: vuelve a prender la ubicación por si el sistema la apagó. Un viaje olvidado se cierra. */
+export async function revivir() {
+  const e = await leer();
+  if (!e || e.fin) return;
+  if (Date.now() - Math.max(e.enviado ?? 0, e.viaje.hora) > 30 * 60000) return terminar(e, 'saliste');
+  await apagar(); // hace falta: si ya está registrada, el servicio detenido no se vuelve a prender
+  await encender();
+}
+
 export async function subir(c: Candidata): Promise<Estado> {
   const avisa = await prepararAvisos(); // si lo niega igual se comparte
   const e: Estado = {
@@ -79,19 +102,7 @@ export async function subir(c: Candidata): Promise<Estado> {
   };
   await guardar(e);
   try {
-    await Location.startLocationUpdatesAsync(TAREA, {
-      accuracy: Location.Accuracy.High,
-      timeInterval: 8000,
-      distanceInterval: 0,
-      pausesUpdatesAutomatically: false,
-      showsBackgroundLocationIndicator: true,
-      foregroundService: {
-        notificationTitle: 'Compartiendo tu camión',
-        notificationBody: 'Se apaga solo al llegar a tu destino.',
-        notificationColor: '#1c3fc4',
-        killServiceOnDestroy: true,
-      },
-    });
+    await encender();
   } catch (x) {
     await olvidar();
     throw x;

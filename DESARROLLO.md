@@ -28,7 +28,8 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 ## Qué hay en cada archivo
 - `src/linea.ts`: pega el GPS al trazo, calcula llegadas y decide cuándo dejar de compartir.
 - `src/red.ts`: planea rutas con transbordos y detecta en qué línea y sentido vas.
-- `src/viaje.ts`: comparte cada 8 segundos o más, también con la pantalla apagada, y avisa antes de tu parada (`src/avisos.ts`).
+- `src/viaje.ts`: comparte cada 8 segundos o más, también con la pantalla apagada, y avisa antes de tu parada (`src/avisos.ts`). Deslizar la app para cerrarla no corta el viaje; al abrirla se vuelve a prender la ubicación por si el sistema la apagó.
+- `scripts/lineas.py`: `NO_PARA` lista las estaciones donde el camión solo para en un sentido, porque el KMZ no lo dice. Si la cambias, corrige también `servidor/esquema.sql`.
 - `App.tsx` es la pantalla de viaje; `src/Escena.tsx`, el camión llegando a tu estación; `src/MapaLinea.tsx`, la línea con sus camiones; `src/Lineas.tsx`, la otra pestaña. Colores y estilos, claros y oscuros, están en `src/ui.tsx`.
 - `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
