@@ -13,7 +13,7 @@ FIJOS = {'Villas Periérico': 'Villas Periférico', 'Heroes': 'Héroes', 'Finsa'
          'Villas Perierico': 'Villas Periférico', 'Recta A Cholula': 'Recta a Cholula', '16 De Septiembre': '16 de Septiembre', 'Hospital De La Mujer': 'Hospital de la Mujer',
          'Atlixcayotl': 'Atlixcáyotl', 'Tunel 5 de mayo': 'Túnel 5 de Mayo', 'Sanctorum': 'Sanctórum', 'Diagonal Ote.': 'Diagonal Oriente', 'Diagonal Pte.': 'Diagonal Poniente'}
 # El KMZ pone todas las estaciones en los dos sentidos, pero en estas el camión solo para en uno (visto en la calle).
-NO_PARA = {(2, 'Margaritas'): {'Diagonal Oriente', 'IMSS'}, (2, 'Diagonal'): {'Zaragoza'}}
+NO_PARA = {(2, 'Margaritas'): {'Diagonal Oriente', 'IMSS'}, (2, 'Diagonal'): {'Zaragoza'}, (4, 'Valsequillo'): {'Explanada'}}
 t = lambda e: e.tag.split('}')[-1]
 K = 111320; C = math.cos(math.radians(19.05))
 xy = lambda p: (p[1] * K * C, p[0] * K)

@@ -78,10 +78,12 @@ test('horario de Puebla y tiempos medidos', () => {
   assert.equal(segundosEntre(0, 500, 5, (t) => (t === 0 ? 100 : undefined)), 150);
   assert.ok(Math.abs(llegada({ metros: 125, hace: 10, velocidad: null }, 250, () => 60)! - 20) < 1e-6); assert.ok(VEL_BASE > 4);
 });
-test('Línea 2: estaciones de un solo sentido, y de una Diagonal a la otra no se sigue a bordo', () => {
+test('estaciones de un solo sentido, y de una Diagonal a la otra no se sigue a bordo', () => {
   const p = (n: string) => parada(`2|${n}`)!, r = (a: string, b: string) => planear(p(a), p(b))!;
   assert.deepEqual(renglones(2).filter(([a, b]) => a !== b), [['Diagonal Poniente', 'Diagonal Oriente'], ['Esperanza', 'Nacozari'], ['Zaragoza', 'IMSS']]);
-  for (const l of [1, 3, 4]) assert.ok(renglones(l).every(([a, b]) => a === b));
+  for (const l of [1, 3]) assert.ok(renglones(l).every(([a, b]) => a === b));
+  assert.deepEqual(renglones(4).filter(([a, b]) => a !== b), [[null, 'Explanada']]);
+  const ex = planear(parada('4|FINSA')!, parada('4|Explanada')!)!; assert.deepEqual([ex.at(-1)!.sentido, ex.at(-1)!.baja.nombre], [1, 'Explanada']);
   assert.equal(sentido(2, 0).estaciones[0].nombre, 'Diagonal Poniente');
   let [t] = r('Diagonal Poniente', 'IMSS'); assert.equal(t.baja.nombre, 'Zaragoza'); assert.ok(Math.abs(aPie(p('IMSS'), t.baja) - 183) < 15);
   [t] = r('Diagonal Oriente', 'Olivos'); assert.equal(t.sube.nombre, 'Diagonal Poniente'); assert.ok(aPie(p('Diagonal Oriente'), t.sube) > 250);

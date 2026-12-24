@@ -27,7 +27,7 @@ export function MapaLinea({ linea, lista, marcas = [], mio }: { linea: number; l
             {([1, 0] as const).filter((k) => f[k] !== null && (k || par[i])).map((k) => { const yo = marcas.includes(f[k]!), d = yo ? 18 : 12; return (
               <View key={k} style={{ position: 'absolute', left: x(i, k) - d / 2, top: (alto[i] - d) / 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: c.linea(linea), backgroundColor: yo ? AMARILLO : c.fondo }} />); })}
             {([1, 0] as const).filter((k) => f[k] !== null && (k || par[i])).map((k) => (
-              <Text key={k} numberOfLines={1} style={{ fontSize: 15, color: c.tinta, fontWeight: marcas.includes(f[k]!) ? '800' : '400' }}>{f[k]}{par[i] && <Text style={{ fontSize: 13, fontWeight: '400', color: c.suave }}>  a {sentido(linea, k).hacia}</Text>}</Text>))}
+              <Text key={k} numberOfLines={1} style={{ fontSize: 15, color: c.tinta, fontWeight: marcas.includes(f[k]!) ? '800' : '400' }}>{f[k]}{par[i] && <Text style={{ fontSize: 13, fontWeight: '400', color: c.suave }}>  {f[1 - k] === null ? 'solo a' : 'a'} {sentido(linea, k).hacia}</Text>}</Text>))}
           </View>))}
         {van.map((v) => (
           <View key={v.id} accessibilityLabel={`Camión hacia ${sentido(linea, v.sentido).hacia}, ${v.personas} compartiendo`}
