@@ -171,8 +171,9 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
             : t && <Boton linea={linea} t={ocupado ? 'Buscando tu ubicación…' : vienen[0] ? 'Ya me subí a este camión' : 'Ya me subí'} off={ocupado} onPress={meSubi} />}
           {vienen[0] && tramos && <Text style={s.suave}>Una vez arriba, tu viaje dura unos {dura}.</Text>}
           {tramos?.map((x, i) => <View key={i} style={s.tramo}><Chip linea={x.linea} /><View style={{ flex: 1 }}>
-            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
+            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? tramos[i - 1].linea === x.linea ? `Cambia de sentido en ${x.sube.nombre}, a unos ${redondo(caminata(tramos[i - 1], x))} m` : `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
             <Text style={s.suave}>Hacia {sentido(x.linea, x.sentido).hacia}. Baja en {x.baja.nombre}{i === tramos.length - 1 && aPie(a, x.baja) ? ` y camina unos ${redondo(aPie(a, x.baja))} m a ${a.nombre}` : ''}.</Text></View></View>)}
+          {!!tramos && (tramos.length > 1 || !!aPie(de, tramos[0].sube) || !!aPie(a, tramos[0].baja)) && <Text style={[s.suave, { marginTop: 4 }]}>Si hay que cruzar, usa el puente peatonal o el semáforo.</Text>}
           {vienen.length > 1 && <Text style={[s.h2, { marginTop: 14, marginBottom: 2 }]}>Los que siguen</Text>}
           {vienen.slice(1, 5).map(({ c, seg }) => <View key={c.id} style={s.sig}>
             <Text style={s.sigN}>{minutos(seg)}</Text>
