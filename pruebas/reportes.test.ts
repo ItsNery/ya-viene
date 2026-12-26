@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { parada, planear } from '../src/red';
-import { cuantos, deTuViaje, lugarDe, TIPOS, type Reporte } from '../src/tiposReporte';
+import { cuantos, deTuViaje, dondeReportar, TIPOS, type Reporte } from '../src/tiposReporte';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 test('reportes: confirma, cuenta una vez a cada quien, se quita y caduca', async () => {
   const db = new PGlite(), sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');
@@ -22,10 +22,19 @@ test('reportes: confirma, cuenta una vez a cada quien, se quita y caduca', async
 });
 test('reportes: solo los que le importan a tu viaje', () => {
   const v = (a: string, b: string) => planear(parada(a)!, parada(b)!)!, r = (linea: number, sentido: 0 | 1, estacion: string, tipo: Reporte['tipo']): Reporte => ({ linea, sentido, estacion, tipo, personas: 1, hace: 100 });
-  const t = v('3|Prados Agua Azul', '3|Las Torres'); assert.deepEqual(lugarDe(t[0]), { linea: 5, sentido: 1, estacion: 'Prados Agua Azul' }); assert.equal(lugarDe(v('3|Las Torres', '3|Alpha')[0]).linea, 3);
+  const t = v('3|Prados Agua Azul', '3|Las Torres');
   const n = (...x: Reporte[]) => deTuViaje(x, t).length;
   assert.equal(n(r(5, 1, 'Prados Agua Azul', 'paso')), 1); assert.equal(n(r(5, 0, 'Prados Agua Azul', 'paso')), 0); assert.equal(n(r(3, 1, 'Las Torres', 'paso')), 0);
   assert.equal(n(r(3, 0, 'Las Torres', 'cerrada')), 1); assert.equal(n(r(3, 1, 'Cristal', 'trafico')), 1); assert.equal(n(r(3, 0, 'Cristal', 'trafico'), r(1, 1, 'Las Torres', 'cerrada')), 0);
   assert.deepEqual(deTuViaje([r(5, 1, 'Prados Agua Azul', 'acaba'), r(3, 1, 'Cristal', 'trafico'), r(3, 0, 'Las Torres', 'cerrada')], t).map((x) => x.tipo), ['cerrada', 'trafico', 'acaba'], 'primero lo que más afecta');
   assert.equal(cuantos(r(1, 0, 'x', 'paso')), '1 persona, sin confirmar, hace 2 min');
+});
+test('reportes: se hacen en la parada donde estás, no en la de tu viaje', () => {
+  const t = planear(parada('3|Margaritas')!, parada('3|Las Torres')!)![0], en = (id: string): [number, number] => [parada(id)!.lat, parada(id)!.lon], ve = (p: [number, number], x: typeof t | null = t) => dondeReportar(p, 10, x).lugares.map((l) => [l.linea, l.sentido, l.estacion, l.hacia]);
+  assert.deepEqual(ve([19.43, -99.13]), [], 'lejos de Puebla no se puede'); assert.ok(dondeReportar([19.43, -99.13], 10, t).metros > 50000);
+  assert.deepEqual(ve(en('3|Margaritas')), [[3, 1, 'Margaritas', 'Valsequillo']], 'la de tu viaje ya trae el sentido');
+  assert.deepEqual(ve(en('3|Bomberos')), [[3, 0, 'Bomberos', 'CAPU o Alpha'], [3, 1, 'Bomberos', 'Valsequillo']], 'en otra, pregunta el sentido');
+  assert.deepEqual(ve(en('3|Terminal CAPU'), null).map((l) => l[1]), [1], 'en la terminal solo hay un sentido');
+  assert.deepEqual(ve(en('3|Prados Agua Azul'), null).map((l) => l[0]), [5, 5]);
+  for (const id of ['1|18 Poniente', '2|Olivos', '4|Autopista']) assert.ok(ve(en(id), null).length >= 1, id);
 });

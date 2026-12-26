@@ -1,17 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { distancia, tolerancia } from './linea';
 import type { Tramo } from './red';
-import { cuantos, dice, dura, lugarDe, TIPOS, type Reporte, type Tipo } from './tiposReporte';
+import { cuantos, dice, dura, dondeReportar, TIPOS, type Lugar, type Reporte, type Tipo } from './tiposReporte';
 import * as servidor from './servidor';
 import { Boton, COLOR, Text, texto, useTema } from './ui';
 import { ubicar } from './viaje';
-
-type Lugar = Pick<Reporte, 'linea' | 'sentido' | 'estacion'>;
-const CERCA = 250; // metros a la parada para poder reportar
 
 /** Manda un reporte. El id es al azar y solo sirve para no contarte dos veces en el mismo reporte. */
 async function mandar(l: Lugar, tipo: Tipo, sigue: boolean) {
@@ -38,9 +34,9 @@ export function Reportes({ lista }: { lista: Reporte[] }) {
   );
 }
 
-/** Botón flotante, en las dos pestañas: reportar en la parada de tu viaje y teléfonos. Arriba del camión, sin `tramo`, solo teléfonos. */
-export function Flotante({ tramo, reportes, refrescar }: { tramo: Tramo | null; reportes: Reporte[]; refrescar: () => Promise<void> }) {
-  const { c } = useTema(), [abierto, setAbierto] = useState(false), [nota, setNota] = useState(false), aqui = tramo && lugarDe(tramo);
+/** Botón flotante, en las dos pestañas: reportar en la parada donde estás y teléfonos. Arriba del camión, solo teléfonos. */
+export function Flotante({ tramo, viajando, reportes, refrescar }: { tramo: Tramo | null; viajando: boolean; reportes: Reporte[]; refrescar: () => Promise<void> }) {
+  const { c } = useTema(), [abierto, setAbierto] = useState(false), [nota, setNota] = useState(false);
   useEffect(() => { if (!nota) return; const r = setTimeout(() => setNota(false), 5000); return () => clearTimeout(r); }, [nota]);
   const cerrar = () => setAbierto(false), pastilla = { backgroundColor: c.tinta, borderRadius: 28, elevation: 4, paddingHorizontal: 18 };
   return (
@@ -48,11 +44,10 @@ export function Flotante({ tramo, reportes, refrescar }: { tramo: Tramo | null; 
       <View pointerEvents="box-none" style={{ position: 'absolute', right: 16, bottom: 14, alignItems: 'flex-end', gap: 8 }}>
         {nota && <View style={[pastilla, { borderRadius: 8, paddingVertical: 12 }]}><Text accessibilityLiveRegion="polite" style={{ color: c.fondo, fontSize: 14, fontWeight: '600' }}>Gracias, ya lo ven los demás.</Text></View>}
         <Pressable accessibilityRole="button" onPress={() => { setNota(false); setAbierto(true); }} style={({ pressed }) => [pastilla, { minHeight: 52, justifyContent: 'center', opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={{ color: c.fondo, fontSize: 16, fontWeight: '800' }}>{tramo ? 'Reportar o ayuda' : 'Ayuda'}</Text></Pressable>
+          <Text style={{ color: c.fondo, fontSize: 16, fontWeight: '800' }}>{viajando ? 'Ayuda' : 'Reportar o ayuda'}</Text></Pressable>
       </View>
-      {abierto && (tramo && aqui ? <Reportar aqui={aqui} tramo={tramo} cerrar={cerrar} listo={() => { cerrar(); setNota(true); refrescar(); }}
-        lista={reportes.filter((r) => dura(r.tipo) && r.linea === aqui.linea && r.sentido === aqui.sentido && r.estacion === aqui.estacion)} />
-        : <Hoja titulo="Ayuda" linea={1} cerrar={cerrar}><Ayuda /></Hoja>)}
+      {abierto && (viajando ? <Hoja titulo="Ayuda" linea={1} cerrar={cerrar}><Ayuda /></Hoja>
+        : <Reportar tramo={tramo} reportes={reportes} cerrar={cerrar} listo={() => { cerrar(); setNota(true); refrescar(); }} />)}
     </>
   );
 }
@@ -72,29 +67,43 @@ function Hoja({ titulo, linea, cerrar, children }: { titulo: string; linea: numb
   );
 }
 
-function Reportar({ aqui, tramo, lista, cerrar, listo }: { aqui: Lugar; tramo: Tramo; lista: Reporte[]; cerrar: () => void; listo: () => void }) {
+function Reportar({ tramo, reportes, cerrar, listo }: { tramo: Tramo | null; reportes: Reporte[]; cerrar: () => void; listo: () => void }) {
   const { s } = useTema(), [ocupado, setOcupado] = useState(false), [error, setError] = useState('');
-  const hacer = async (tipo: Tipo, sigue: boolean) => {
-    setOcupado(true); setError('');
-    try { // se revisa en el teléfono: la ubicación no se manda
+  const [busca, setBusca] = useState(true), [cual, setCual] = useState<Lugar | null>(null), [cerca, setCerca] = useState<ReturnType<typeof dondeReportar> | null>(null), hora = useRef(0);
+  // Se revisa en el teléfono: la ubicación no se manda.
+  const buscar = async () => {
+    setBusca(true); setError(''); setCual(null); setCerca(null);
+    try {
       const u = await ubicar();
       if (Date.now() - u.hora > 60000) throw new Error('El GPS todavía no te ubica bien. Intenta otra vez en unos segundos.');
-      if (distancia(u.punto, [tramo.sube.lat, tramo.sube.lon]) > CERCA + tolerancia(u.precision)) throw new Error(`Solo se reporta estando en ${aqui.estacion}.`);
-      await mandar(aqui, tipo, sigue);
-      listo();
-    } catch (x) { setError(texto(x)); setOcupado(false); }
+      const r = dondeReportar(u.punto, u.precision, tramo);
+      hora.current = Date.now(); setCerca(r);
+      if (r.lugares.length === 1) setCual(r.lugares[0]);
+    } catch (x) { setError(texto(x)); }
+    setBusca(false);
   };
+  useEffect(() => { buscar(); }, []);
+  const hacer = async (tipo: Tipo, sigue: boolean) => {
+    if (!cual) return;
+    if (Date.now() - hora.current > 120000) return buscar(); // dejaste abierta la pantalla: quizá ya no estás ahí
+    setOcupado(true); setError('');
+    try { await mandar(cual, tipo, sigue); listo(); } catch (x) { setError(texto(x)); setOcupado(false); }
+  };
+  const lejos = cerca && !cerca.lugares.length;
   return (
-    <Hoja titulo={`¿Qué pasa en ${aqui.estacion}?`} linea={aqui.linea} cerrar={cerrar}>
-          <Text style={s.suave}>Es anónimo y se borra solo. Tu ubicación no se manda.</Text>
-          {!!error && <Text style={s.aviso} accessibilityLiveRegion="polite">{error}</Text>}
-          {ocupado && <Text style={s.suave} accessibilityLiveRegion="polite">Revisando que estés en la parada…</Text>}
-          {TIPOS.map((t) => { const ya = lista.find((r) => r.tipo === t.tipo); return ya ? (
-            <View key={t.tipo} style={{ gap: 8, paddingVertical: 6 }}>
-              <View><Text style={[s.txt, { fontWeight: '800' }]}>{dice(t.tipo)}</Text><Text style={s.suave}>{cuantos(ya)}. ¿Sigue igual?</Text></View>
-              <View style={{ flexDirection: 'row', gap: 8 }}><Boton centro style={{ flex: 1 }} t="Sigue igual" off={ocupado} onPress={() => hacer(t.tipo, true)} /><Boton centro style={{ flex: 1 }} t="Ya no" off={ocupado} onPress={() => hacer(t.tipo, false)} /></View>
-            </View>) : <Boton key={t.tipo} t={t.boton} off={ocupado} onPress={() => hacer(t.tipo, true)} />; })}
-          <View style={[s.corte, { marginTop: 22 }]}><Ayuda /></View>
+    <Hoja titulo={cual ? `¿Qué pasa en ${cual.estacion}?` : cerca && !lejos ? `Estás en ${cerca.cerca}` : 'Reportar'} linea={cual?.linea ?? cerca?.lugares[0]?.linea ?? 1} cerrar={cerrar}>
+      {!!error && <Text style={s.aviso} accessibilityLiveRegion="polite">{error}</Text>}
+      {busca && <Text style={s.txt} accessibilityLiveRegion="polite">Viendo en qué parada estás…</Text>}
+      {lejos && <Text style={s.txt} accessibilityLiveRegion="polite">Para reportar tienes que estar en la parada. La más cercana es {cerca.cerca}, a {cerca.metros < 950 ? `${Math.max(1, Math.round(cerca.metros / 100)) * 100} m` : `${Math.round(cerca.metros / 1000)} km`}.</Text>}
+      {!busca && !cual && (!!lejos || !!error) && <Boton centro t="Buscar otra vez" onPress={buscar} />}
+      {!cual && !lejos && cerca && <><Text style={s.h2}>¿Hacia dónde vas?</Text>{cerca.lugares.map((l) => <Boton key={l.sentido} t={`Hacia ${l.hacia}`} onPress={() => setCual(l)} />)}</>}
+      {cual && <><Text style={s.suave}>Hacia {cual.hacia}. Es anónimo y se borra solo. Tu ubicación no se manda.</Text>
+        {TIPOS.map((t) => { const ya = dura(t.tipo) && reportes.find((r) => r.tipo === t.tipo && r.linea === cual.linea && r.sentido === cual.sentido && r.estacion === cual.estacion); return ya ? (
+          <View key={t.tipo} style={{ gap: 8, paddingVertical: 6 }}>
+            <View><Text style={[s.txt, { fontWeight: '800' }]}>{dice(t.tipo)}</Text><Text style={s.suave}>{cuantos(ya)}. ¿Sigue igual?</Text></View>
+            <View style={{ flexDirection: 'row', gap: 8 }}><Boton centro style={{ flex: 1 }} t="Sigue igual" off={ocupado} onPress={() => hacer(t.tipo, true)} /><Boton centro style={{ flex: 1 }} t="Ya no" off={ocupado} onPress={() => hacer(t.tipo, false)} /></View>
+          </View>) : <Boton key={t.tipo} t={t.boton} off={ocupado} onPress={() => hacer(t.tipo, true)} />; })}</>}
+      <View style={[s.corte, { marginTop: 22 }]}><Ayuda /></View>
     </Hoja>
   );
 }

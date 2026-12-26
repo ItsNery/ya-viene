@@ -231,7 +231,7 @@ function Principal() {
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, dondeSube }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
         {tab === 'lineas' && <View style={{ flex: 1 }}><Lineas lista={conectado ? lista : []} conectado={conectado} reportes={conectado ? reportes : []} /></View>}
-        <Flotante tramo={sube} reportes={conectado ? reportes : []} refrescar={verReportes} />
+        <Flotante tramo={sube} viajando={!!viaje && !viaje.fin} reportes={conectado ? reportes : []} refrescar={verReportes} />
       </View>
       <SafeAreaView edges={['bottom']} style={s.tabs}>
         {([['viaje', 'Viaje'], ['lineas', 'Líneas']] as const).map(([k, n]) => (
