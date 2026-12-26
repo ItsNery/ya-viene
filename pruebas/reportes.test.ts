@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { parada, planear } from '../src/red';
-import { cuantos, deTuViaje, lugarDe, TIPOS, type Reporte } from '../src/reportes';
+import { cuantos, deTuViaje, lugarDe, TIPOS, type Reporte } from '../src/tiposReporte';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 test('reportes: confirma, cuenta una vez a cada quien, se quita y caduca', async () => {
   const db = new PGlite(), sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');

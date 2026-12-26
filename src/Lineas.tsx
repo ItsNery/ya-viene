@@ -5,7 +5,7 @@ import { porDonde, type Camion } from './linea';
 import { MapaLinea } from './MapaLinea';
 import { HORARIO, numero, sentido } from './red';
 import { Ayuda } from './Reportes';
-import { cuantos, dice, type Reporte } from './reportes';
+import { cuantos, dice, type Reporte } from './tiposReporte';
 import { COLOR, Etiquetas, gente, Text, useTema } from './ui';
 
 export function Lineas({ lista, conectado, reportes }: { reportes: Reporte[]; lista: Camion[]; conectado: boolean }) {

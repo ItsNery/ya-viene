@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Camion } from './linea';
-import type { Reporte, Tipo } from './reportes';
+import type { Reporte, Tipo } from './tiposReporte';
 
 type Conexion = { url: string; clave: string };
 const fija = { url: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '', clave: process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '' };

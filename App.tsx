@@ -11,7 +11,7 @@ import { Escena } from './src/Escena';
 import { Lineas } from './src/Lineas';
 import { MapaLinea } from './src/MapaLinea';
 import { Reportes } from './src/Reportes';
-import { deTuViaje, type Reporte } from './src/reportes';
+import { deTuViaje, type Reporte } from './src/tiposReporte';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
 import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, rumbo, rutaDesde, sentido, sirven, velBase, type Candidata, type Medidos, type Parada } from './src/red';
 import * as servidor from './src/servidor';

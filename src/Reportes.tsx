@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { distancia, tolerancia } from './linea';
 import type { Tramo } from './red';
-import { cuantos, dice, dura, lugarDe, TIPOS, type Reporte, type Tipo } from './reportes';
+import { cuantos, dice, dura, lugarDe, TIPOS, type Reporte, type Tipo } from './tiposReporte';
 import * as servidor from './servidor';
 import { Boton, Text, texto, useTema } from './ui';
 import { ubicar } from './viaje';
