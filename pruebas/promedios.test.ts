@@ -32,7 +32,7 @@ test('promedios: el siguiente camión cuenta, la gente del mismo no', async () =
   await maneja([1, 2], 1000, 2600);
   assert.equal((await q('select coalesce(sum(intervalos), 0)::int as n from privado.tramos'))[0].n, 0, 'dos del mismo camión');
   await pasan(600); await maneja([3], 1000, 2600);
-  const t = await q('select intervalos, entre from privado.tramos where tramo = 8');
+  const t = await q('select sum(intervalos)::int as intervalos, sum(entre) as entre from privado.tramos where tramo = 8');
   assert.equal(t[0].intervalos, 1); assert.ok(Math.abs(t[0].entre - 928) < 20, String(t[0].entre));
 });
 

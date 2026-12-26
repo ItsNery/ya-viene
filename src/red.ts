@@ -1,14 +1,40 @@
 // La red precargada: líneas, paradas, planeador y detección de línea.
 import datos from './lineas.json';
-import { acumular, distancia, indice, proyectar, segundosEntre, tolerancia, VEL_BASE, type Tiempos, type Estacion, type Punto, type Sentido } from './linea';
+import { type Camion, acumular, distancia, indice, proyectar, segundosEntre, tolerancia, VEL_BASE, type Tiempos, type Estacion, type Punto, type Sentido } from './linea';
 
 export const SENTIDOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
   linea: l.id, sentido: i as 0 | 1, hacia: s.hacia, traza: s.traza as Punto[], acum: acumular(s.traza as Punto[]), estaciones: s.estaciones,
 })));
 export const sentido = (linea: number, s: 0 | 1) => SENTIDOS.find((x) => x.linea === linea && x.sentido === s)!;
 
+/** El 5 es el servicio Valsequillo-Alpha: para la gente es Línea 3, con otro final. */
+export const numero = (linea: number) => (linea === 5 ? 3 : linea);
+const CRISTAL = ([0, 1] as const).map((s) => [3, 5].map((l) => sentido(l, s).estaciones.find((e) => e.nombre === 'Cristal')!.metros));
+/** En qué metro del otro servicio de la Línea 3 va un camión, mientras van por la misma calle. Null si ya no. */
+export function enLinea(c: { linea: number; sentido: 0 | 1; metros: number }, linea: number): number | null {
+  if (c.linea === linea) return c.metros;
+  if (numero(c.linea) !== numero(linea)) return null;
+  const [de, a] = c.linea === 3 ? CRISTAL[c.sentido] : [...CRISTAL[c.sentido]].reverse();
+  return (c.sentido ? c.metros >= de - 60 : c.metros <= de + 60) ? c.metros + a - de : null;
+}
+/** Hacia Valsequillo da igual de cuál servicio venga: si dos personas van en el mismo camión, se cuenta una vez. */
+export function juntar(lista: Camion[]): Camion[] {
+  const r = lista.filter((c) => c.linea !== 5).map((c) => ({ ...c }));
+  for (const c of lista.filter((x) => x.linea === 5)) {
+    const m = c.sentido ? enLinea(c, 3) : null, o = m === null ? undefined : r.find((x) => x.linea === 3 && x.sentido === 1 && Math.abs(x.metros - m) <= 150);
+    if (!o) { r.push(c); continue; }
+    o.personas += c.personas;
+    if (c.hace < o.hace) { o.hace = c.hace; o.metros = m!; }
+    o.reportes = { ...o.reportes };
+    for (const k of Object.keys(c.reportes) as (keyof Camion['reportes'])[]) if (!o.reportes[k] || c.reportes[k]!.hace < o.reportes[k]!.hace) o.reportes[k] = c.reportes[k];
+  }
+  return r;
+}
+
 /** Horas en que corre cada línea troncal, según ruta.puebla.gob.mx (diciembre de 2026). */
-export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23], 3: [5, 23], 4: [5, 22] };
+export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23], 3: [5, 23], 4: [5, 22], 5: [5, 23] };
+/** Velocidad supuesta mientras no haya viajes medidos. RUTA programa la Línea 4 completa en una hora: va por Periférico y es más rápida. */
+export const velBase = (linea: number) => (linea === 4 ? 31400 / 3600 : VEL_BASE);
 /** Puebla está siempre en UTC-6. */
 export const hayServicio = (linea: number, ms: number) => { const h = new Date(ms - 6 * 3600000).getUTCHours(); return h >= HORARIO[linea][0] && h < HORARIO[linea][1]; };
 
@@ -27,8 +53,8 @@ export const renglones = (linea: number) => (hechos[linea] ??= (() => {
   return r;
 })());
 /** Renglón del mapa en que va un camión, con decimales. */
-export function yEnMapa(c: { linea: number; sentido: 0 | 1; metros: number }) {
-  const est = sentido(c.linea, c.sentido).estaciones, x = indice(c.metros, est), i = Math.floor(x), f = renglones(c.linea).map((r) => r[c.sentido]);
+export function yEnMapa(c: { linea: number; sentido: 0 | 1; metros: number }, filas = renglones(c.linea)) {
+  const est = sentido(c.linea, c.sentido).estaciones, x = indice(c.metros, est), i = Math.floor(x), f = filas.map((r) => r[c.sentido]);
   const a = f.indexOf(est[i].nombre), b = f.indexOf(est[Math.min(i + 1, est.length - 1)].nombre);
   return a + (x - i) * (b - a);
 }
@@ -36,13 +62,13 @@ export function yEnMapa(c: { linea: number; sentido: 0 | 1; metros: number }) {
 export type Parada = { id: string; linea: number; nombre: string; lat: number; lon: number };
 export const PARADAS: Parada[] = [];
 for (const s of SENTIDOS) for (const e of s.estaciones) {
-  const id = `${s.linea}|${e.nombre}`;
-  if (!PARADAS.some((p) => p.id === id)) PARADAS.push({ id, linea: s.linea, nombre: e.nombre, lat: e.lat, lon: e.lon });
+  const linea = numero(s.linea), id = `${linea}|${e.nombre}`;
+  if (!PARADAS.some((p) => p.id === id)) PARADAS.push({ id, linea, nombre: e.nombre, lat: e.lat, lon: e.lon });
 }
 export const parada = (id: string) => PARADAS.find((p) => p.id === id);
 const pt = (e: { lat: number; lon: number }): Punto => [e.lat, e.lon];
 /** Metros a una parada, por el lado que quede más cerca: en la Línea 4 los dos andenes llegan a estar a 290 m. */
-const andenes = new Map(PARADAS.map((q) => [q.id, SENTIDOS.filter((s) => s.linea === q.linea).flatMap((s) => s.estaciones.filter((e) => e.nombre === q.nombre).map(pt))]));
+const andenes = new Map(PARADAS.map((q) => [q.id, SENTIDOS.filter((s) => numero(s.linea) === q.linea).flatMap((s) => s.estaciones.filter((e) => e.nombre === q.nombre).map(pt))]));
 const hastaParada = (p: Punto, q: Parada) => Math.min(...andenes.get(q.id)!.map((x) => distancia(p, x)));
 export const paradaCercana = (p: Punto) => PARADAS.map((q) => ({ q, d: hastaParada(p, q) })).reduce((a, b) => (b.d < a.d ? b : a));
 
@@ -80,10 +106,16 @@ export function planear(de: Parada, a: Parada): Tramo[] | null {
     else tramos.push({ linea: n.s.linea, sentido: n.s.sentido, sube: n.e, baja: n.e });
   }
   const viajes = tramos.filter((t) => t.sube !== t.baja);
-  const directo = viajes.length === 1 && viajes[0].linea === de.linea && viajes[0].sube.nombre === de.nombre && viajes[0].baja.nombre === a.nombre;
+  const directo = viajes.length === 1 && numero(viajes[0].linea) === de.linea && viajes[0].sube.nombre === de.nombre && viajes[0].baja.nombre === a.nombre;
   if (!directo && distancia(pt(de), pt(a)) <= CAMINAR) return null; // queda a unos pasos: mejor caminar
   return viajes.length ? viajes : null;
 }
+/** Todos los servicios que hacen ese tramo: en la parte compartida de la Línea 3 sirve cualquiera de los dos. */
+export const sirven = (t: Tramo) => SENTIDOS.filter((s) => numero(s.linea) === numero(t.linea) && s.sentido === t.sentido).flatMap((s) => {
+  const sube = s.estaciones.find((e) => e.nombre === t.sube.nombre), baja = s.estaciones.find((e) => e.nombre === t.baja.nombre);
+  return sube && baja && sube.metros < baja.metros ? [{ s, sube }] : [];
+});
+export const rumbo = (t: Tramo) => [...new Set(sirven(t).map((x) => x.s.hacia))].join(' o ');
 export const caminata = (a: Tramo, b: Tramo) => distancia(pt(a.baja), pt(b.sube));
 /** Metros a pie entre la parada que elegiste y la estación donde sí para el camión en ese sentido. 0 si es la misma. */
 export const aPie = (p: Parada, e: Estacion) => (p.nombre === e.nombre ? 0 : distancia(pt(p), pt(e)));
@@ -92,7 +124,7 @@ export const aPie = (p: Parada, e: Estacion) => (p.nombre === e.nombre ? 0 : dis
 /** Tiempos medidos de todas las líneas, con la clave línea|sentido|tramo. */
 export type Medidos = Record<string, number>;
 export const medidosDe = (m: Medidos, linea: number, s: number): Tiempos => (t) => m[`${linea}|${s}|${t}`];
-export const duracion = (r: Tramo[], m: Medidos = {}) => r.reduce((x, t, i) => x + segundosEntre(t.sube.metros, t.baja.metros, VEL_BASE, medidosDe(m, t.linea, t.sentido)) + (i ? caminata(r[i - 1], t) / 1.2 : 0), 0);
+export const duracion = (r: Tramo[], m: Medidos = {}) => r.reduce((x, t, i) => x + segundosEntre(t.sube.metros, t.baja.metros, velBase(t.linea), medidosDe(m, t.linea, t.sentido)) + (i ? caminata(r[i - 1], t) / 1.2 : 0), 0);
 
 /** Acomoda la ruta a donde estás. En tu destino la voltea; si no, sube en la parada cercana que más convenga. Null si no hay cambio útil. */
 export function rutaDesde(p: Punto, de: Parada, a: Parada): [Parada, Parada] | null {
@@ -121,5 +153,8 @@ export function detectar(p: Punto, precision: number | null, hasta: { lat: numbe
     if (q.lejos <= tolerancia(precision) && e.metros - q.metros > 60) todas.push({ s, metros: q.metros, destino: e, lejos: q.lejos });
   }
   const paso = (c: Candidata) => c.destino.metros - c.metros + 4 * distancia(pt(c.destino), pt(hasta));
-  return todas.sort((a, b) => paso(a) - paso(b)).filter((c, i, l) => l.findIndex((x) => x.s.linea === c.s.linea) === i).sort((a, b) => a.lejos - b.lejos);
+  const una = todas.sort((a, b) => paso(a) - paso(b)).filter((c, i, l) => l.findIndex((x) => x.s.linea === c.s.linea) === i).sort((a, b) => a.lejos - b.lejos);
+  // Pasando Cristal hacia Valsequillo los dos servicios ya son lo mismo: no hace falta preguntar.
+  const tres = una.find((c) => c.s.linea === 3 && c.s.sentido === 1);
+  return una.filter((c) => !(tres && c.s.linea === 5 && c.s.sentido === 1 && enLinea({ linea: 5, sentido: 1, metros: c.metros }, 3) !== null));
 }

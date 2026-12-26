@@ -9,7 +9,7 @@ drop table if exists public.viajes;
 drop schema if exists privado cascade;
 create table public.viajes (
   id uuid primary key,               -- lo inventa el teléfono en cada viaje; nunca se le muestra a nadie
-  linea smallint not null check (linea between 1 and 4),
+  linea smallint not null check (linea between 1 and 5), -- el 5 es el servicio Valsequillo-Alpha de la Línea 3
   sentido smallint not null check (sentido in (0, 1)),
   metros real not null check (metros between 0 and 60000),
   inicio timestamptz not null default now(),
@@ -90,7 +90,7 @@ from jsonb_array_elements('[[1,0,[["Terminal Tlaxcalancingo",0],["Emiliano Zapat
 [3,0,[["Terminal Valsequillo",67],["La Fragua",806],["Arboledas",1442],["Xilotzingo",2067],["Las Torres",2586],["Biblioteca Central",2891],["C.U. BUAP",3406],["Margaritas",4489],["San Baltazar",4793],["Bomberos",5316],["Cristal",5966],["C.C. Camacho Espíritu",6424],["16 de Septiembre",6766],["Parque Juárez",7345],["Fiscalía",7969],["Niños Héroes",8221],["Clínica 2",8921],["Analco",9189],["San Francisco",9864],["Túnel 5 de Mayo",10505],["San Antonio",11323],["Santa María",11801],["China Poblana",12202],["Guadalupe Victoria",12729],["Unión",13209],["Hidalgo",13617],["Boulevard Norte",13921],["Terminal CAPU",14530]]],
 [3,1,[["Terminal CAPU",11],["Boulevard Norte",614],["Hidalgo",910],["Unión",1318],["Guadalupe Victoria",1787],["China Poblana",2310],["Santa María",2714],["San Antonio",3192],["Túnel 5 de Mayo",4020],["San Francisco",4629],["Analco",5178],["Clínica 2",5560],["Niños Héroes",6136],["Fiscalía",6529],["Parque Juárez",7122],["16 de Septiembre",7682],["C.C. Camacho Espíritu",8174],["Cristal",8551],["Bomberos",9201],["San Baltazar",9724],["Margaritas",10028],["C.U. BUAP",11111],["Biblioteca Central",11626],["Las Torres",11932],["Xilotzingo",12450],["Arboledas",13074],["La Fragua",13714],["Terminal Valsequillo",14423]]],
 [4,0,[["FINSA",3],["Av. San Lorenzo",707],["CFE San Lorenzo",1682],["Puerta 7",2267],["Parque FINSA",2691],["Sanctórum",2924],["Puerta 3",3962],["Puerta 5",4729],["Autopista",5750],["Cuautlancingo",9795],["Huejotzingo",12155],["Forjadores",13946],["Recta a Cholula",16518],["Camino Real",17882],["Atlixco",20175],["Ciudad Judicial",21692],["Atlixcáyotl",22953],["Carmelitas",24954],["Hospital de la Mujer",26601],["16 de Septiembre",27481],["Héroes",29214],["Villas Periférico",30961],["24 Sur",31418],["Valsequillo",32389]]],
-[4,1,[["Valsequillo",38],["24 Sur",765],["Villas Periférico",1275],["Héroes",3037],["16 de Septiembre",4509],["Hospital de la Mujer",5634],["Carmelitas",7315],["Atlixcáyotl",9321],["Ciudad Judicial",10433],["Atlixco",12094],["Camino Real",14660],["Recta a Cholula",15811],["Explanada",17138],["Forjadores",18136],["Huejotzingo",20136],["Cuautlancingo",22307],["Autopista",25315],["Puerta 5",26323],["Puerta 3",27220],["Sanctórum",28246],["Parque FINSA",28591],["Puerta 7",28954],["CFE San Lorenzo",29491],["Av. San Lorenzo",30578],["FINSA",31366]]]]'::jsonb) l, jsonb_array_elements(l->2) with ordinality e(x, n);
+[4,1,[["Valsequillo",38],["24 Sur",765],["Villas Periférico",1275],["Héroes",3037],["16 de Septiembre",4509],["Hospital de la Mujer",5634],["Carmelitas",7315],["Atlixcáyotl",9321],["Ciudad Judicial",10433],["Atlixco",12094],["Camino Real",14660],["Recta a Cholula",15811],["Explanada",17138],["Forjadores",18136],["Huejotzingo",20136],["Cuautlancingo",22307],["Autopista",25315],["Puerta 5",26323],["Puerta 3",27220],["Sanctórum",28246],["Parque FINSA",28591],["Puerta 7",28954],["CFE San Lorenzo",29491],["Av. San Lorenzo",30578],["FINSA",31366]]],[5,0,[["Terminal Valsequillo",67],["La Fragua",806],["Arboledas",1442],["Xilotzingo",2067],["Las Torres",2586],["Biblioteca Central",2891],["C.U. BUAP",3406],["Margaritas",4488],["San Baltazar",4793],["Bomberos",5315],["Cristal",5966],["Prados Agua Azul",6816],["Alpha",7484]]],[5,1,[["Alpha",65],["Prados Agua Azul",694],["Cristal",1544],["Bomberos",2195],["San Baltazar",2717],["Margaritas",3021],["C.U. BUAP",4104],["Biblioteca Central",4619],["Las Torres",4924],["Xilotzingo",5443],["Arboledas",6067],["La Fragua",6707],["Terminal Valsequillo",7416]]]]'::jsonb) l, jsonb_array_elements(l->2) with ordinality e(x, n);
 
 create function privado.contar(p_linea int, p_sentido int, p_estacion int, p_sube int, p_baja int)
 returns void language sql set search_path = '' as $$
@@ -121,7 +121,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 declare
   v public.viajes;
   -- Largo de cada línea en metros, por sentido. Una prueba revisa que cuadre con src/lineas.json.
-  largo int := (array[[18205, 18069], [13251, 13022], [14530, 14503], [32407, 31366]])[p_linea][p_sentido + 1];
+  largo int := (array[[18205, 18069], [13251, 13022], [14530, 14503], [32407, 31366], [7488, 7496]])[p_linea][p_sentido + 1];
   pasaron real;
   avanzo timestamptz;
   cruce timestamptz;

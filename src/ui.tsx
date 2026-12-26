@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text as RNText, TextInput as RNTextInput, useColorScheme, View, type TextInputProps, type TextProps } from 'react-native';
 import type { Camion } from './linea';
+import { numero } from './red';
 
 export const TINTA = '#111a3d', AMARILLO = '#ffdf5d';
 // Fondo de cada línea (con texto blanco encima) y su versión para dibujar sobre lo oscuro.
-export const COLOR: Record<number, string> = { 1: '#1c3fc4', 2: '#b8410f', 3: '#0b7a53', 4: '#7a2aa8' };
-const CLARO: Record<number, string> = { 1: '#a9baff', 2: '#ffb394', 3: '#7fd8b5', 4: '#dcb8ff' };
+export const COLOR: Record<number, string> = { 1: '#1c3fc4', 2: '#b8410f', 3: '#0b7a53', 4: '#7a2aa8', 5: '#0b7a53' };
+const CLARO: Record<number, string> = { 1: '#a9baff', 2: '#ffb394', 3: '#7fd8b5', 4: '#dcb8ff', 5: '#7fd8b5' };
 export const PREGUNTAS = [
   { tipo: 'lleno', texto: '¿Qué tan lleno va?', op: ['Hay asientos', 'De pie, pero cabes', 'Va lleno'] },
   { tipo: 'clima', texto: '¿Cómo está el clima adentro?', op: ['Fresco', 'Normal', 'Es un horno'] },
@@ -44,8 +45,8 @@ const estilos = (o: boolean) => {
 const DIA = estilos(false), NOCHE = estilos(true);
 export const useTema = () => (useColorScheme() === 'dark' ? NOCHE : DIA);
 
-export function Chip({ linea, lado = 34 }: { linea: number; lado?: number }) {
-  const { s } = useTema();
+export function Chip({ linea: l, lado = 34 }: { linea: number; lado?: number }) {
+  const { s } = useTema(), linea = numero(l);
   return <View style={[s.chip, { width: lado, height: lado, backgroundColor: COLOR[linea] }]} accessibilityLabel={`Línea ${linea}`}><Text style={[s.chipT, { fontSize: lado * 0.53 }]}>{linea}</Text></View>;
 }
 

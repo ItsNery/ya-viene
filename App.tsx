@@ -11,7 +11,7 @@ import { Escena } from './src/Escena';
 import { Lineas } from './src/Lineas';
 import { MapaLinea } from './src/MapaLinea';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
-import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, medidosDe, parada, planear, rutaDesde, sentido, type Candidata, type Medidos, type Parada } from './src/red';
+import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, rumbo, rutaDesde, sentido, sirven, velBase, type Candidata, type Medidos, type Parada } from './src/red';
 import * as servidor from './src/servidor';
 import * as version from './src/version';
 import { Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, Text, texto, useTema } from './src/ui';
@@ -79,38 +79,38 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
   };
 
   const viejo = (ahora - bajado) / 1000, t = tramos?.[0];
-  const vienen = viejo > 90 || !t ? [] : lista.filter((c) => c.linea === t.linea && c.sentido === t.sentido)
-    .map((c) => ({ c, seg: llegada({ ...c, hace: c.hace + viejo }, t.sube.metros, medidosDe(medidos, t.linea, t.sentido)) }))
-    .filter((x): x is { c: Camion; seg: number } => x.seg !== null).sort((x, y) => x.seg - y.seg);
+  const vienen = viejo > 90 || !t ? [] : sirven(t).flatMap(({ s, sube }) => lista.filter((c) => c.linea === s.linea && c.sentido === s.sentido)
+    .map((c) => ({ c, meta: sube.metros, seg: llegada({ ...c, hace: c.hace + viejo }, sube.metros, medidosDe(medidos, s.linea, s.sentido), velBase(s.linea)) })))
+    .filter((x): x is { c: Camion; meta: number; seg: number } => x.seg !== null).sort((x, y) => x.seg - y.seg);
   const en = viaje && !viaje.fin ? viaje : null, v = en?.viaje;
   const falta = en && v ? faltan(en.metros, v.destino, sentido(v.linea, v.sentido).estaciones) : 0;
-  const mio = en && v && lista.filter((c) => c.linea === v.linea && c.sentido === v.sentido).sort((x, y) => Math.abs(x.metros - en.metros) - Math.abs(y.metros - en.metros))[0];
+  const mio = en && v && lista.filter((c) => c.sentido === v.sentido).map((c) => ({ c, m: enLinea(c, v.linea) })).filter((x): x is { c: Camion; m: number } => x.m !== null).sort((x, y) => Math.abs(x.m - en.metros) - Math.abs(y.m - en.metros))[0]?.c;
   const pregunta = PREGUNTAS.find((p) => !resp.includes(p.tipo)), hayReportes = !!mio && PREGUNTAS.some((p) => mio.reportes[p.tipo]);
   const donde = (c: Camion) => porDonde(c.metros, sentido(c.linea, c.sentido).estaciones);
-  const dura = `${Math.max(1, Math.round(duracion(tramos ?? [], medidos) / 60))} min`, faltaCamion = vienen[0] && t ? faltan(vienen[0].c.metros, t.sube.metros, sentido(t.linea, t.sentido).estaciones) : 0;
+  const dura = `${Math.max(1, Math.round(duracion(tramos ?? [], medidos) / 60))} min`, faltaCamion = vienen[0] && t ? faltan(vienen[0].c.metros, vienen[0].meta, sentido(vienen[0].c.linea, vienen[0].c.sentido).estaciones) : 0;
   const cerrado = !!t && !vienen[0] && !hayServicio(t.linea, ahora);
-  const grande = en && v ? minutos(llegada({ metros: en.metros, hace: 0, velocidad: mio?.velocidad ?? null }, v.destino, medidosDe(medidos, v.linea, v.sentido)) ?? 0) : !t ? 'A pie' : vienen[0] ? minutos(vienen[0].seg) : cerrado ? `${HORARIO[t.linea][0]}:00` : dura;
-  const rotulo = v || !t || vienen[0] ? '' : cerrado ? `La Línea ${t.linea} empieza a las` : 'Tu viaje dura unos';
+  const grande = en && v ? minutos(llegada({ metros: en.metros, hace: 0, velocidad: mio?.velocidad ?? null }, v.destino, medidosDe(medidos, v.linea, v.sentido), velBase(v.linea)) ?? 0) : !t ? 'A pie' : vienen[0] ? minutos(vienen[0].seg) : cerrado ? `${HORARIO[t.linea][0]}:00` : dura;
+  const rotulo = v || !t || vienen[0] ? '' : cerrado ? `La Línea ${numero(t.linea)} empieza a las` : 'Tu viaje dura unos';
   const detalle = v ? `para ${v.parada}. ${falta === 1 ? 'Falta 1 estación' : `Faltan ${falta} estaciones`}.`
     : !t ? 'Esas dos paradas están a unos pasos.'
     : vienen[0] ? `${donde(vienen[0].c)}, ${faltaCamion > 1 ? `le faltan ${faltaCamion} estaciones` : faltaCamion ? 'le falta 1 estación' : 'ya casi llega'}. ${gente(vienen[0].c.personas)}.`
     : cerrado ? `Corre de ${HORARIO[t.linea][0]}:00 a ${HORARIO[t.linea][1]}:00. Tu viaje dura unos ${dura}.`
     : `Más la espera. ${viejo > 90 ? 'No hay conexión para ver los camiones.' : `Ahora nadie comparte uno que venga hacia ti.${paso === null ? '' : ` El último pasó por ${t.sube.nombre} hace ${paso < 90 ? '1 min' : paso < 5400 ? `${Math.round(paso / 60)} min` : `${Math.round(paso / 3600)} h`}.`}`}`;
   // Hace cuánto pasó el último, solo cuando no viene ninguno.
-  const solo = !v && !vienen[0] && viejo <= 90 && t ? `${t.linea}|${t.sentido}|${t.sube.metros}` : '';
+  const solo = !v && !vienen[0] && viejo <= 90 && t ? sirven(t).map(({ s, sube }) => `${s.linea}|${s.sentido}|${sube.metros}`).join() : '';
   useEffect(() => {
     setPaso(null);
     if (!solo) return;
     let vivo = true;
-    const ver = () => { const [l, d, m] = solo.split('|').map(Number); servidor.ultimoPaso(l, d, m).then((x) => { if (vivo) setPaso(x); }).catch(() => {}); };
+    const ver = () => { Promise.all(solo.split(',').map((x) => { const [l, d, m] = x.split('|').map(Number); return servidor.ultimoPaso(l, d, m); })).then((r) => { const x = r.filter((n) => n !== null); if (vivo) setPaso(x.length ? Math.min(...x) : null); }).catch(() => {}); };
     ver();
     const reloj = setInterval(ver, 60000);
     return () => { vivo = false; clearInterval(reloj); };
   }, [solo]);
-  const est = v ? sentido(v.linea, v.sentido).estaciones : t ? sentido(t.linea, t.sentido).estaciones : [], meta = v ? v.destino : t?.sube.metros ?? 0, va = en ? en.metros : vienen[0]?.c.metros;
-  const linea = v?.linea ?? t?.linea ?? 1, lejos = va === undefined ? null : Math.max(0, indice(meta, est) - indice(va, est)), lleno = (en ? mio || undefined : vienen[0]?.c)?.reportes.lleno?.valor;
+  const est = v ? sentido(v.linea, v.sentido).estaciones : vienen[0] ? sentido(vienen[0].c.linea, vienen[0].c.sentido).estaciones : [], meta = v ? v.destino : vienen[0]?.meta ?? 0, va = en ? en.metros : vienen[0]?.c.metros;
+  const linea = numero(v?.linea ?? t?.linea ?? 1), lejos = va === undefined ? null : Math.max(0, indice(meta, est) - indice(va, est)), lleno = (en ? mio || undefined : vienen[0]?.c)?.reportes.lleno?.valor;
   // Tras un transbordo, propone seguir desde donde te dejó el camión.
-  const dejo = viaje?.fin === 'llegaste' ? parada(`${viaje.viaje.linea}|${viaje.viaje.parada}`) : undefined;
+  const dejo = viaje?.fin === 'llegaste' ? parada(`${numero(viaje.viaje.linea)}|${viaje.viaje.parada}`) : undefined;
   const sigue = dejo && dejo.id !== a.id && planear(dejo, a) ? dejo : undefined;
 
   const caja = (k: 'de' | 'a') => { const p = k === 'de' ? de : a; return (
@@ -124,7 +124,7 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
   return (
     <ScrollView>
       <View style={[s.cabeza, { backgroundColor: COLOR[linea], paddingTop: arriba + 14 }]}>
-        <Text style={s.marca}>{v ? `Línea ${v.linea} hacia ${sentido(v.linea, v.sentido).hacia}` : 'Ya viene'}</Text>
+        <Text style={s.marca}>{v ? `Línea ${numero(v.linea)} hacia ${sentido(v.linea, v.sentido).hacia}` : 'Ya viene'}</Text>
         {!v && <>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 12 }}>
             {caja('de')}
@@ -166,14 +166,14 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
             <Boton centro linea={sigue && linea} t={sigue ? `Seguir a ${a.nombre}` : 'Entendido'} onPress={() => hacer(async () => { if (sigue) ruta(sigue, a); await olvidar(); await refrescar(); })} /></View>}
           {vienen[0] && <Etiquetas c={vienen[0].c} />}
           {dudas.length ? <><Text style={s.h2}>¿En cuál vas?</Text>
-            {dudas.map((c) => <Boton key={c.s.linea} t={`Línea ${c.s.linea}, hacia ${c.s.hacia}`} off={ocupado} onPress={() => hacer(() => arrancar(c))} />)}
+            {dudas.map((c) => <Boton key={c.s.linea} t={`Línea ${numero(c.s.linea)}, hacia ${c.s.hacia}`} off={ocupado} onPress={() => hacer(() => arrancar(c))} />)}
             <Boton t="En ninguna" onPress={() => setDudas([])} /></>
             : t && <Boton linea={linea} t={ocupado ? 'Buscando tu ubicación…' : vienen[0] ? 'Ya me subí a este camión' : 'Ya me subí'} off={ocupado} onPress={meSubi} />}
           {vienen[0] && tramos && <Text style={s.suave}>Una vez arriba, tu viaje dura unos {dura}.</Text>}
           {tramos?.map((x, i) => <View key={i} style={s.tramo}><Chip linea={x.linea} /><View style={{ flex: 1 }}>
-            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? tramos[i - 1].linea === x.linea ? `Cambia de sentido en ${x.sube.nombre}, a unos ${redondo(caminata(tramos[i - 1], x))} m` : `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
-            <Text style={s.suave}>Hacia {sentido(x.linea, x.sentido).hacia}. Baja en {x.baja.nombre}{i === tramos.length - 1 && aPie(a, x.baja) ? ` y camina unos ${redondo(aPie(a, x.baja))} m a ${a.nombre}` : ''}.</Text></View></View>)}
-          {!!tramos && (tramos.length > 1 || !!aPie(de, tramos[0].sube) || !!aPie(a, tramos[0].baja)) && <Text style={[s.suave, { marginTop: 4 }]}>Si hay que cruzar, usa el puente peatonal o el semáforo.</Text>}
+            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? numero(tramos[i - 1].linea) === numero(x.linea) ? `Cambia de sentido en ${x.sube.nombre}${caminata(tramos[i - 1], x) < 20 ? '' : `, a unos ${redondo(caminata(tramos[i - 1], x))} m`}` : caminata(tramos[i - 1], x) < 20 ? `Ahí mismo, cambia a la Línea ${numero(x.linea)}` : `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) >= 20 ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
+            <Text style={s.suave}>Hacia {rumbo(x)}. Baja en {x.baja.nombre}{i === tramos.length - 1 && aPie(a, x.baja) >= 20 ? ` y camina unos ${redondo(aPie(a, x.baja))} m a ${a.nombre}` : ''}.</Text></View></View>)}
+          {!!tramos && (tramos.length > 1 || aPie(de, tramos[0].sube) >= 20 || aPie(a, tramos.at(-1)!.baja) >= 20) && <Text style={[s.suave, { marginTop: 4 }]}>Si hay que cruzar, usa el puente peatonal o el semáforo.</Text>}
           {vienen.length > 1 && <Text style={[s.h2, { marginTop: 14, marginBottom: 2 }]}>Los que siguen</Text>}
           {vienen.slice(1, 5).map(({ c, seg }) => <View key={c.id} style={s.sig}>
             <Text style={s.sigN}>{minutos(seg)}</Text>
@@ -198,7 +198,7 @@ function Principal() {
     if (Date.now() - medido.current > 30 * 60000) { medido.current = Date.now(); servidor.tiempos().then(setMedidos).catch(() => { medido.current = 0; }); }
     if (Date.now() - buscado.current > 6 * 3600000) { buscado.current = Date.now(); version.buscar().then(setNueva).catch(() => {}); }
     setViaje(await leer());
-    try { setLista(await servidor.camiones()); setBajado(Date.now()); } catch {} // tras 90 s sin datos la pantalla lo dice
+    try { setLista(juntar(await servidor.camiones())); setBajado(Date.now()); } catch {} // tras 90 s sin datos la pantalla lo dice
     setAhora(Date.now());
   }, []);
   useEffect(() => {

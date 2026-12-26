@@ -3,12 +3,12 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { porDonde, type Camion } from './linea';
 import { MapaLinea } from './MapaLinea';
-import { HORARIO, sentido } from './red';
+import { HORARIO, numero, sentido } from './red';
 import { COLOR, Etiquetas, gente, Text, useTema } from './ui';
 
 export function Lineas({ lista, conectado }: { lista: Camion[]; conectado: boolean }) {
   const [linea, setLinea] = useState(1), { s } = useTema(), arriba = useSafeAreaInsets().top;
-  const van = lista.filter((c) => c.linea === linea), [abre, cierra] = HORARIO[linea];
+  const van = lista.filter((c) => numero(c.linea) === linea), [abre, cierra] = HORARIO[linea];
   return (
     <ScrollView>
       <View style={[s.cabeza, { backgroundColor: COLOR[linea], paddingTop: arriba + 16, gap: 14 }]}>
@@ -20,7 +20,7 @@ export function Lineas({ lista, conectado }: { lista: Camion[]; conectado: boole
               <Text style={[s.contornoT, { fontSize: 20, fontWeight: '800' }, n === linea && { color: COLOR[n] }]}>{n}</Text>
             </Pressable>))}
         </View>
-        <Text style={s.det}>{sentido(linea, 1).hacia} a {sentido(linea, 0).hacia}. Servicio de {abre}:00 a {cierra}:00.</Text>
+        <Text style={s.det}>{sentido(linea, 1).hacia} a {sentido(linea, 0).hacia}{linea === 3 ? ' y a Alpha' : ''}. Servicio de {abre}:00 a {cierra}:00.</Text>
       </View>
       <View style={s.cuerpo}>
         {!conectado && <Text style={s.aviso}>No hay conexión para ver los camiones.</Text>}

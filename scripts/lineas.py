@@ -62,4 +62,16 @@ for id_, archivo, *sentidos in L:
         if '-v' in sys.argv: print(f'-> {hacia} {total/1000:.1f} km, {len(T)} pts:', ', '.join(f'{n} {m:.0f}({d:.0f})' for m, d, n, _ in usa), '\n   FUERA:', [(n, round(d)) for n, (m, d, _) in E.items() if d >= 80])
         S.append({'hacia': hacia, 'traza': [[round(a, 5), round(b, 5)] for a, b in T], 'estaciones': [{'nombre': n, 'lat': round(p[0], 5), 'lon': round(p[1], 5), 'metros': round(m)} for m, _, n, p in usa]})
     salida.append({'id': id_, 'sentidos': S})
+# El otro servicio de la Línea 3 (aquí el 5): igual que la 3 hasta Cristal, y de ahí a Prados Agua Azul y Alpha.
+ramal, tres = json.loads((R / 'datos-fuente' / 'ramal-alpha.json').read_text()), salida[2]['sentidos']
+S = []
+for i, hacia in enumerate(('Alpha', 'Valsequillo')):
+    T, E = tres[i]['traza'], tres[i]['estaciones']; k = next(j for j, e in enumerate(E) if e['nombre'] == 'Cristal'); corte = E[k]['metros']
+    m, metros = 0, [0]
+    for a, b in zip(T, T[1:]): m += math.dist(xy(a), xy(b)); metros.append(m)
+    if i == 0: T = [p for p, m in zip(T, metros) if m < corte] + ramal['ida']; E = [(e['nombre'], (e['lat'], e['lon'])) for e in E[:k+1]] + list(ramal['estaciones'].items())
+    else: T = ramal['regreso'] + [p for p, m in zip(T, metros) if m > corte]; E = list(ramal['estaciones'].items())[::-1] + [(e['nombre'], (e['lat'], e['lon'])) for e in E[k:]]
+    T = [[round(a, 5), round(b, 5)] for a, b in T]
+    S.append({'hacia': hacia, 'traza': T, 'estaciones': [{'nombre': n, 'lat': round(p[0], 5), 'lon': round(p[1], 5), 'metros': round(minimos(p, T)[0][0])} for n, p in E]})
+salida.append({'id': 5, 'sentidos': S})
 (R / 'src' / 'lineas.json').write_text(json.dumps(salida, ensure_ascii=False, separators=(',', ':')))

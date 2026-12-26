@@ -57,10 +57,10 @@ export function segundosEntre(de: number, a: number, v: number, tiempos?: Tiempo
 }
 
 /** Segundos para que el camión llegue a ese punto; null si ya pasó. */
-export function llegada(c: Pick<Camion, 'metros' | 'hace' | 'velocidad'>, destino: number, tiempos?: Tiempos): number | null {
+export function llegada(c: Pick<Camion, 'metros' | 'hace' | 'velocidad'>, destino: number, tiempos?: Tiempos, base = VEL_BASE): number | null {
   const falta = destino - c.metros;
   if (falta < -60) return null;
-  const v = Math.min(12, Math.max(2.5, c.velocidad ?? VEL_BASE));
+  const v = Math.min(12, Math.max(2.5, c.velocidad ?? base));
   return Math.max(0, segundosEntre(c.metros, destino, v, tiempos) - c.hace);
 }
 

@@ -81,3 +81,7 @@ from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 - Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.
 - Después de publicar una versión en Releases, avísale a la app desde el SQL Editor: `update privado.version set numero = '0.5.0';`. Hazlo al final, para no mandar a nadie a bajar algo que todavía no está.
 - Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.
+
+## Servicio Valsequillo-Alpha
+
+La Línea 3 tiene dos servicios: Valsequillo-CAPU y Valsequillo-Alpha. En los datos y en el servidor el segundo es la línea 5; en pantalla siempre dice Línea 3 (`numero()` en `src/red.ts`). RUTA no publica su trazo, así que sale de `datos-fuente/ramal-alpha.json`, dibujado a mano de Cristal a Alpha. Para ponerlo en un servidor en uso: `servidor/cambios/005-alpha.sql`.
