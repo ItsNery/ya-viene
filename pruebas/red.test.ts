@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cuandoAvisar, decidir, distancia, faltan, indice, llegada, porDonde, segundosEntre, VEL_BASE, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
-import { aPie, detectar, duracion, enLinea, juntar, numero, rumbo, sirven, velBase, hayServicio, yEnMapa, PARADAS, parada, paradaCercana, planear, rutaDesde, SENTIDOS, sentido, renglones } from '../src/red';
+import { aPie, detectar, duracion, enLinea, juntar, numero, rumbo, sirven, velBase, hayServicio, yEnMapa, recorte, PARADAS, parada, paradaCercana, planear, rutaDesde, SENTIDOS, sentido, renglones } from '../src/red';
 const en = (s: Sentido, m: number): Punto => {
   const i = Math.max(1, s.acum.findIndex((x) => x >= m)), t = (m - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
   return [0, 1].map((k) => s.traza[i - 1][k] + t * (s.traza[i][k] - s.traza[i - 1][k])) as Punto;
@@ -119,3 +119,16 @@ test('servicio a Alpha: pregunta solo cuando importa, y no duplica camiones', ()
   assert.equal(juntar([c(3, 0, 3000, 1), c(5, 0, 3000, 1)]).length, 2); assert.equal(juntar([c(3, 1, m, 1), c(5, 1, 300, 1)]).length, 2);
 });
 test('la Línea 4 completa dura cerca de la hora que programa RUTA', () => { const x = duracion(planear(parada('4|FINSA')!, parada('4|Valsequillo')!)!) / 60; assert.ok(x > 55 && x < 65, String(x)); assert.equal(velBase(3), VEL_BASE); });
+
+test('mapa: solo el tramo de tu viaje', () => {
+  const ve = (r: ReturnType<typeof recorte>, s: 0 | 1) => renglones(r.servicio).slice(r.de, r.a + 1).map((x) => x[s]), m = (l: number, s: 0 | 1, n: string) => sentido(l, s).estaciones.find((e) => e.nombre === n)!.metros;
+  const tramo = ['Las Torres', 'Biblioteca Central', 'C.U. BUAP', 'Margaritas'];
+  assert.deepEqual(ve(recorte(3, 1, 'Las Torres', 'Margaritas'), 1), tramo);
+  assert.deepEqual(ve(recorte(3, 0, 'Margaritas', 'Las Torres'), 0), tramo);
+  const cerca = recorte(3, 1, 'Las Torres', 'Margaritas', m(3, 1, 'Bomberos') + 50); assert.deepEqual(ve(cerca, 1), [...tramo, 'San Baltazar', 'Bomberos']); assert.equal(cerca.lejos, false);
+  const lejos = recorte(3, 1, 'Las Torres', 'Margaritas', m(3, 1, 'Analco')); assert.deepEqual(ve(lejos, 1), tramo); assert.equal(lejos.lejos, true);
+  assert.deepEqual(ve(recorte(5, 1, 'Bomberos', 'Alpha'), 1), ['Bomberos', 'Cristal', 'Prados Agua Azul', 'Alpha']);
+  assert.deepEqual(ve(recorte(3, 0, 'Margaritas', undefined, m(3, 0, 'C.U. BUAP') + 50), 0), ['C.U. BUAP', 'Margaritas'], 'arriba empieza donde vas');
+  for (const s of SENTIDOS) for (const [i, x] of s.estaciones.entries()) for (const z of s.estaciones.slice(i + 1)) {
+    const v = ve(recorte(s.linea, s.sentido, z.nombre, x.nombre, s.estaciones[0].metros), s.sentido); assert.ok(v.includes(x.nombre) && v.includes(z.nombre)); }
+});

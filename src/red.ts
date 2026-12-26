@@ -59,6 +59,15 @@ export function yEnMapa(c: { linea: number; sentido: 0 | 1; metros: number }, fi
   return a + (x - i) * (b - a);
 }
 
+export type Recorte = { servicio: number; de: number; a: number; lejos: boolean };
+/** Los renglones del mapa que le tocan a tu viaje: de `sube` a `baja`, y desde el camión si viene a 4 estaciones o menos. Sin `sube` ya vas arriba: empieza donde vas. */
+export function recorte(servicio: number, s: 0 | 1, baja: string, sube?: string, camion?: number): Recorte {
+  const f = renglones(servicio).map((r) => r[s]), fin = f.indexOf(baja), y = camion === undefined ? undefined : yEnMapa({ linea: servicio, sentido: s, metros: camion });
+  const lugar = sube === undefined ? y ?? fin : f.indexOf(sube), lejos = sube !== undefined && y !== undefined && Math.abs(y - lugar) > 4;
+  const desde = y === undefined || lejos ? lugar : s ? Math.max(y, lugar) : Math.min(y, lugar);
+  return { servicio, de: Math.floor(Math.min(desde, fin)), a: Math.ceil(Math.max(desde, fin)), lejos };
+}
+
 export type Parada = { id: string; linea: number; nombre: string; lat: number; lon: number };
 export const PARADAS: Parada[] = [];
 for (const s of SENTIDOS) for (const e of s.estaciones) {

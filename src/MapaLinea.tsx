@@ -1,17 +1,20 @@
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { type Camion } from './linea';
-import { enLinea, numero, renglones, sentido, yEnMapa } from './red';
+import { enLinea, numero, renglones, sentido, yEnMapa, type Recorte } from './red';
 import { AMARILLO, COLOR, Text, TINTA, useTema } from './ui';
 
 const ALTO = 34, DOBLE = 50, EJE = 48, ABRE = 9, LADO = 92; // LADO: cuánto se aparta el ramal
 // La Línea 3 se abre en Cristal: una sigue a CAPU y la otra se va a Alpha.
 const RAMAL = renglones(5).slice(renglones(5).findIndex(([n]) => n === 'Cristal'));
 
-/** La línea completa con los camiones de los dos sentidos. `marcas` son las paradas de tu viaje. */
-export function MapaLinea({ linea, lista, marcas = [], mio }: { linea: number; lista: Camion[]; marcas?: string[]; mio?: string }) {
-  const { s, c } = useTema(), filas = renglones(linea), van = lista.filter((x) => numero(x.linea) === linea);
-  const cruce = linea === 3 ? filas.findIndex(([n]) => n === 'Cristal') : -1;
+/** La línea con los camiones de los dos sentidos, completa o solo el tramo de `solo`. `marcas` son las paradas de tu viaje. */
+export function MapaLinea({ linea, lista, marcas = [], mio, solo }: { solo?: Recorte; linea: number; lista: Camion[]; marcas?: string[]; mio?: string }) {
+  const { s, c } = useTema(), filas = solo ? renglones(solo.servicio).slice(solo.de, solo.a + 1) : renglones(linea);
+  // En qué renglón va un camión de este mapa; null si va por el ramal.
+  const renglon = (v: Camion) => { const servicio = solo?.servicio ?? linea, m = enLinea(v, servicio); return m === null ? null : yEnMapa({ ...v, linea: servicio, metros: m }) - (solo?.de ?? 0); };
+  const van = lista.filter((x) => { if (numero(x.linea) !== linea) return false; const r = renglon(x); return !solo || (r !== null && r >= 0 && r <= filas.length - 1); });
+  const cruce = linea === 3 && !solo ? filas.findIndex(([n]) => n === 'Cristal') : -1;
   const par = filas.map(([a, b]) => a !== b), alto = par.map((p) => (p ? DOBLE : ALTO)), y: number[] = [];
   // Bajo el cruce se deja lugar para las paradas del ramal.
   const total = alto.reduce((t, h, i) => { y.push(t + h / 2); return t + h + (i === cruce ? ALTO * (RAMAL.length - 1) : 0); }, 0);
@@ -25,14 +28,14 @@ export function MapaLinea({ linea, lista, marcas = [], mio }: { linea: number; l
   const letra = (n: string) => ({ fontSize: 15, color: c.tinta, fontWeight: marcas.includes(n) ? '800' as const : '400' as const });
   // Los del servicio a Alpha van por la línea hasta Cristal; después, por el ramal.
   const lugar = (v: Camion) => {
-    const m = enLinea(v, linea), lado = v.sentido ? 0 : 66;
-    if (m !== null) return { left: lado, top: entre(y, yEnMapa({ ...v, linea, metros: m })) - 11 };
+    const n = renglon(v), lado = v.sentido ? 0 : 66;
+    if (n !== null) return { left: lado, top: entre(y, n) - 11 };
     const r = Math.max(0, yEnMapa(v, RAMAL));
     return { left: lado + LADO * Math.min(1, r), top: entre(yr, r) - 11 };
   };
   return (
     <View>
-      <Text style={s.suave}>{van.length ? '' : 'Nadie comparte en esta línea ahora. '}A la izquierda van hacia {sentido(linea, 1).hacia}; a la derecha, hacia {sentido(linea, 0).hacia}{cruce < 0 ? '' : ' o Alpha'}.</Text>
+      {(!solo || van.length > 0) && <Text style={s.suave}>{van.length ? '' : 'Nadie comparte en esta línea ahora. '}A la izquierda van hacia {sentido(linea, 1).hacia}; a la derecha, hacia {sentido(linea, 0).hacia}{linea === 3 ? ' o Alpha' : ''}.</Text>}
       <View style={{ marginTop: 14, height: total }}>
         <Svg width={EJE * 2 + LADO} height={total} style={{ position: 'absolute', left: 0, top: 0 }}>
           {([0, 1] as const).map((s) => <Path key={s} d={via(s)} stroke={c.linea(linea)} strokeWidth={4} fill="none" strokeLinecap="round" />)}

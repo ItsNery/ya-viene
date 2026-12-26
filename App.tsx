@@ -13,7 +13,7 @@ import { MapaLinea } from './src/MapaLinea';
 import { Reportes } from './src/Reportes';
 import { deTuViaje, type Reporte } from './src/tiposReporte';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
-import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, rumbo, rutaDesde, sentido, sirven, velBase, type Candidata, type Medidos, type Parada } from './src/red';
+import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, recorte, rumbo, rutaDesde, sentido, sirven, velBase, type Candidata, type Medidos, type Parada } from './src/red';
 import * as servidor from './src/servidor';
 import * as version from './src/version';
 import { Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, Text, texto, useTema } from './src/ui';
@@ -30,7 +30,7 @@ function Viaje({ reportes, verReportes, lista, bajado, ahora, viaje, refrescar, 
   const [de, setDe] = useState<Parada>(parada('1|18 Poniente')!), [a, setA] = useState<Parada>(parada('1|Universidad Tecnológica')!);
   const [elige, setElige] = useState<null | 'de' | 'a' | Lugar>(null), [dudas, setDudas] = useState<Candidata[]>([]);
   const [resp, setResp] = useState<string[]>([]), [error, setError] = useState(''), [ocupado, setOcupado] = useState(false);
-  const [lugares, setLugares] = useState<Partial<Record<Lugar, string>>>({}), [editar, setEditar] = useState(false), [cerca, setCerca] = useState(false), [paso, setPaso] = useState<number | null>(null);
+  const [lugares, setLugares] = useState<Partial<Record<Lugar, string>>>({}), [editar, setEditar] = useState(false), [cerca, setCerca] = useState(false), [paso, setPaso] = useState<number | null>(null), [completa, setCompleta] = useState(false);
   const actual = useRef({ de, a, viaje, elige }); actual.current = { de, a, viaje, elige };
   const tocada = useRef(0); // última vez que la ruta cambió, a mano o sola
   const acomodar = async (y?: Parada) => {
@@ -111,6 +111,10 @@ function Viaje({ reportes, verReportes, lista, bajado, ahora, viaje, refrescar, 
   }, [solo]);
   const est = v ? sentido(v.linea, v.sentido).estaciones : vienen[0] ? sentido(vienen[0].c.linea, vienen[0].c.sentido).estaciones : [], meta = v ? v.destino : vienen[0]?.meta ?? 0, va = en ? en.metros : vienen[0]?.c.metros;
   const linea = numero(v?.linea ?? t?.linea ?? 1), lejos = va === undefined ? null : Math.max(0, indice(meta, est) - indice(va, est)), lleno = (en ? mio || undefined : vienen[0]?.c)?.reportes.lleno?.valor;
+  // El mapa de tu viaje: solo tu tramo, con el camión que viene si ya anda cerca.
+  const recorta = en && v ? recorte(v.linea, v.sentido, v.parada, undefined, en.metros) : t ? recorte(vienen[0]?.c.linea ?? t.linea, t.sentido, t.baja.nombre, t.sube.nombre, vienen[0]?.c.metros) : undefined;
+  const corto = completa ? undefined : recorta, enTotal = viejo > 90 ? 0 : lista.filter((x) => numero(x.linea) === linea).length;
+  const lejosT = <Text style={s.suave}>A tu camión le faltan {faltaCamion} estaciones para {t?.sube.nombre}.</Text>;
   // Tras un transbordo, propone seguir desde donde te dejó el camión.
   const dejo = viaje?.fin === 'llegaste' ? parada(`${numero(viaje.viaje.linea)}|${viaje.viaje.parada}`) : undefined;
   const sigue = dejo && dejo.id !== a.id && planear(dejo, a) ? dejo : undefined;
@@ -182,8 +186,11 @@ function Viaje({ reportes, verReportes, lista, bajado, ahora, viaje, refrescar, 
             <Text style={s.sigN}>{minutos(seg)}</Text>
             <View style={{ flex: 1 }}><Text style={[s.txt, { fontWeight: '800' }]}>{donde(c)}</Text><Text style={[s.suave, { marginBottom: 6 }]}>{gente(c.personas)}.</Text><Etiquetas c={c} /></View></View>)}
         </>}
-        <Text style={[s.h2, { marginTop: 22 }]}>Línea {linea} en este momento</Text>
-        <MapaLinea linea={linea} lista={viejo > 90 ? [] : lista} marcas={v ? [v.parada] : [t?.sube.nombre, t?.baja.nombre].filter((x) => x !== undefined)} mio={(en ? mio || undefined : vienen[0]?.c)?.id} />
+        <Text style={[s.h2, { marginTop: 22 }]}>{corto ? `Tu tramo de la Línea ${linea}` : `Línea ${linea} en este momento`}</Text>
+        {corto?.lejos && !t?.sentido && lejosT}
+        <MapaLinea linea={linea} solo={corto} lista={viejo > 90 ? [] : lista} marcas={v ? [v.parada] : [t?.sube.nombre, t?.baja.nombre].filter((x) => x !== undefined)} mio={(en ? mio || undefined : vienen[0]?.c)?.id} />
+        {corto?.lejos && !!t?.sentido && lejosT}
+        {recorta && <Boton centro style={{ marginTop: 8 }} t={completa ? 'Ver solo tu tramo' : `Ver la línea completa${enTotal ? `, ${enTotal === 1 ? '1 camión' : `${enTotal} camiones`}` : ''}`} onPress={() => setCompleta(!completa)} />}
         <Text style={[s.suave, { marginTop: 22 }]}>App no oficial, en pruebas. Los tiempos son estimados.</Text>
       </View>
       {elige && <Elegir titulo={TITULO[elige]} gps={elige !== 'a'} cerrar={() => setElige(null)} listo={elegida} />}
