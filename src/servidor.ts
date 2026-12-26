@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Camion } from './linea';
+import type { Reporte, Tipo } from './reportes';
 
 type Conexion = { url: string; clave: string };
 const fija = { url: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '', clave: process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '' };
@@ -33,6 +34,9 @@ async function rpc(nombre: string, datos: object = {}, con?: Conexion) {
 export const camiones = (con?: Conexion): Promise<Camion[]> => rpc('camiones', {}, con);
 export const compartir = (viaje: string, linea: number, sentido: number, metros: number) => rpc('compartir', { p_viaje: viaje, p_linea: linea, p_sentido: sentido, p_metros: metros });
 export const reportar = (viaje: string, tipo: string, valor: number) => rpc('reportar', { p_viaje: viaje, p_tipo: tipo, p_valor: valor });
+/** Lo que se reporta desde las paradas y sigue vigente. */
+export const reportesParada = async (): Promise<Reporte[]> => (await rpc('reportes_parada')) ?? [];
+export const reportarParada = (id: string, linea: number, sentido: number, estacion: string, tipo: Tipo, sigue: boolean) => rpc('reportar_parada', { p_id: id, p_linea: linea, p_sentido: sentido, p_estacion: estacion, p_tipo: tipo, p_sigue: sigue });
 export const bajar = (viaje: string) => rpc('bajar', { p_viaje: viaje });
 /** Segundos desde que pasó por ahí el último camión compartido, o null. */
 export const ultimoPaso = (linea: number, sentido: number, metros: number): Promise<number | null> => rpc('ultimo_paso', { p_linea: linea, p_sentido: sentido, p_metros: metros });

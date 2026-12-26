@@ -10,6 +10,8 @@ import { Elegir } from './src/Elegir';
 import { Escena } from './src/Escena';
 import { Lineas } from './src/Lineas';
 import { MapaLinea } from './src/MapaLinea';
+import { Reportes } from './src/Reportes';
+import { deTuViaje, type Reporte } from './src/reportes';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
 import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, rumbo, rutaDesde, sentido, sirven, velBase, type Candidata, type Medidos, type Parada } from './src/red';
 import * as servidor from './src/servidor';
@@ -23,7 +25,7 @@ const TITULO = { de: '¿Dónde estás?', a: '¿A dónde vas?', casa: '¿Qué par
 const redondo = (m: number) => Math.max(10, Math.round(m / 10) * 10);
 const FIN = { llegaste: 'Llegaste', saliste: 'Te alejaste de la ruta', bajaste: 'Te bajaste' };
 
-function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues }: { nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
+function Viaje({ reportes, verReportes, lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues }: { reportes: Reporte[]; verReportes: () => Promise<void>; nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
   const { s, c } = useTema(), arriba = useSafeAreaInsets().top;
   const [de, setDe] = useState<Parada>(parada('1|18 Poniente')!), [a, setA] = useState<Parada>(parada('1|Universidad Tecnológica')!);
   const [elige, setElige] = useState<null | 'de' | 'a' | Lugar>(null), [dudas, setDudas] = useState<Candidata[]>([]);
@@ -174,6 +176,7 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
             <Text style={[s.txt, { fontWeight: '800' }]}>{i ? numero(tramos[i - 1].linea) === numero(x.linea) ? `Cambia de sentido en ${x.sube.nombre}${caminata(tramos[i - 1], x) < 20 ? '' : `, a unos ${redondo(caminata(tramos[i - 1], x))} m`}` : caminata(tramos[i - 1], x) < 20 ? `Ahí mismo, cambia a la Línea ${numero(x.linea)}` : `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) >= 20 ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
             <Text style={s.suave}>Hacia {rumbo(x)}. Baja en {x.baja.nombre}{i === tramos.length - 1 && aPie(a, x.baja) >= 20 ? ` y camina unos ${redondo(aPie(a, x.baja))} m a ${a.nombre}` : ''}.</Text></View></View>)}
           {!!tramos && (tramos.length > 1 || aPie(de, tramos[0].sube) >= 20 || aPie(a, tramos.at(-1)!.baja) >= 20) && <Text style={[s.suave, { marginTop: 4 }]}>Si hay que cruzar, usa el puente peatonal o el semáforo.</Text>}
+          {t && <View style={{ marginTop: 10 }}><Reportes lista={viejo > 90 ? [] : deTuViaje(reportes, tramos!)} tramo={t} refrescar={verReportes} /></View>}
           {vienen.length > 1 && <Text style={[s.h2, { marginTop: 14, marginBottom: 2 }]}>Los que siguen</Text>}
           {vienen.slice(1, 5).map(({ c, seg }) => <View key={c.id} style={s.sig}>
             <Text style={s.sigN}>{minutos(seg)}</Text>
@@ -191,16 +194,19 @@ function Viaje({ lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues
 function Principal() {
   const { s, c } = useTema(), [medidos, setMedidos] = useState<Medidos>({}), medido = useRef(0);
   const [nueva, setNueva] = useState<string | null>(null), buscado = useRef(0);
+  const [reportes, setReportes] = useState<Reporte[]>([]), visto = useRef(0);
+  const verReportes = useCallback(async () => { visto.current = Date.now(); try { setReportes(await servidor.reportesParada()); } catch { visto.current = 0; } }, []);
   const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<'viaje' | 'lineas'>('viaje');
   const [lista, setLista] = useState<Camion[]>([]), [bajado, setBajado] = useState(0), [ahora, setAhora] = useState(Date.now()), [viaje, setViaje] = useState<Estado | null>(null);
   useEffect(() => { servidor.conexion().then((c) => setListo(!!c)); revivir().catch(() => {}); }, []);
   const refrescar = useCallback(async () => {
     if (Date.now() - medido.current > 30 * 60000) { medido.current = Date.now(); servidor.tiempos().then(setMedidos).catch(() => { medido.current = 0; }); }
     if (Date.now() - buscado.current > 6 * 3600000) { buscado.current = Date.now(); version.buscar().then(setNueva).catch(() => {}); }
+    if (Date.now() - visto.current > 30000) verReportes();
     setViaje(await leer());
     try { setLista(juntar(await servidor.camiones())); setBajado(Date.now()); } catch {} // tras 90 s sin datos la pantalla lo dice
     setAhora(Date.now());
-  }, []);
+  }, [verReportes]);
   useEffect(() => {
     if (!listo) return;
     let vivo = true, reloj: ReturnType<typeof setTimeout>;
@@ -213,8 +219,8 @@ function Principal() {
   const conectado = ahora - bajado < 90000;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
-      {tab === 'lineas' && <View style={{ flex: 1 }}><Lineas lista={conectado ? lista : []} conectado={conectado} /></View>}
+      <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, verReportes }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
+      {tab === 'lineas' && <View style={{ flex: 1 }}><Lineas lista={conectado ? lista : []} conectado={conectado} reportes={conectado ? reportes : []} /></View>}
       <SafeAreaView edges={['bottom']} style={s.tabs}>
         {([['viaje', 'Viaje'], ['lineas', 'Líneas']] as const).map(([k, n]) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={s.tab}><Text style={[s.tabT, tab === k && { color: c.linea(1), fontWeight: '800' }]}>{n}</Text></Pressable>))}

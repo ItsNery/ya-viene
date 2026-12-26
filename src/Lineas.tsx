@@ -4,11 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { porDonde, type Camion } from './linea';
 import { MapaLinea } from './MapaLinea';
 import { HORARIO, numero, sentido } from './red';
+import { Ayuda } from './Reportes';
+import { cuantos, dice, type Reporte } from './reportes';
 import { COLOR, Etiquetas, gente, Text, useTema } from './ui';
 
-export function Lineas({ lista, conectado }: { lista: Camion[]; conectado: boolean }) {
+export function Lineas({ lista, conectado, reportes }: { reportes: Reporte[]; lista: Camion[]; conectado: boolean }) {
   const [linea, setLinea] = useState(1), { s } = useTema(), arriba = useSafeAreaInsets().top;
-  const van = lista.filter((c) => numero(c.linea) === linea), [abre, cierra] = HORARIO[linea];
+  const dicen = reportes.filter((r) => numero(r.linea) === linea), van = lista.filter((c) => numero(c.linea) === linea), [abre, cierra] = HORARIO[linea];
   return (
     <ScrollView>
       <View style={[s.cabeza, { backgroundColor: COLOR[linea], paddingTop: arriba + 16, gap: 14 }]}>
@@ -28,8 +30,12 @@ export function Lineas({ lista, conectado }: { lista: Camion[]; conectado: boole
           {van.map((c) => <View key={c.id} style={[s.sig, { flexDirection: 'column', gap: 6 }]}>
             <Text style={[s.txt, { fontWeight: '800' }]}>Hacia {sentido(c.linea, c.sentido).hacia}</Text>
             <Text style={s.suave}>{porDonde(c.metros, sentido(c.linea, c.sentido).estaciones)}. {gente(c.personas)}.</Text><Etiquetas c={c} /></View>)}</View>}
+        {dicen.length > 0 && <View style={{ marginBottom: 14 }}><Text style={[s.h2, { marginBottom: 12 }]}>Reportes de la gente</Text>
+          {dicen.map((r) => <View key={`${r.linea}|${r.sentido}|${r.estacion}|${r.tipo}`} style={[s.sig, { flexDirection: 'column', gap: 6 }]}>
+            <Text style={[s.txt, { fontWeight: '800' }]}>{dice(r.tipo)}</Text><Text style={s.suave}>{r.tipo === 'trafico' ? 'Cerca de' : 'En'} {r.estacion}, hacia {sentido(r.linea, r.sentido).hacia}. {cuantos(r)}.</Text></View>)}</View>}
         <Text style={s.h2}>Línea {linea} en este momento</Text>
         <MapaLinea linea={linea} lista={lista} />
+        <Ayuda />
       </View>
     </ScrollView>
   );

@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { parada, planear } from '../src/red';
+import { cuantos, deTuViaje, lugarDe, TIPOS, type Reporte } from '../src/reportes';
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+test('reportes: confirma, cuenta una vez a cada quien, se quita y caduca', async () => {
+  const db = new PGlite(), sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');
+  await db.exec('create role anon; create role authenticated;'); await db.exec(sql); await db.exec(sql); await db.exec('set role anon');
+  const di = (n: number, tipo: string, sigue = true, e = 'Alpha', l = 5, s = 0) => db.query('select public.reportar_parada($1,$2,$3,$4,$5,$6)', [id(n), l, s, e, tipo, sigue]);
+  const ver = async () => (await db.query<Reporte>('select * from public.reportes_parada()')).rows, dueno = async (q: string) => { await db.exec('reset role'); await db.exec(q); await db.exec('set role anon'); };
+  await di(1, 'cerrada'); await di(1, 'cerrada'); assert.deepEqual((await ver()).map((r) => [r.linea, r.estacion, r.personas]), [[5, 'Alpha', 1]]);
+  await di(2, 'cerrada'); assert.equal((await ver())[0].personas, 2);
+  await di(3, 'cerrada', false); assert.equal((await ver()).length, 1, 'uno solo no lo quita'); await di(2, 'cerrada', false); assert.equal((await ver()).length, 0);
+  for (const [i, t] of TIPOS.entries()) await di(10 + i, t.tipo, true, 'Cristal', 3, 1); assert.equal((await ver()).length, 5);
+  await di(10, 'cerrada', true, 'Analco', 3, 1); assert.equal((await ver()).length, 5, 'un id no salta a otro reporte');
+  await dueno("update privado.reportes_parada set hora = hora - interval '30 minutes'"); assert.deepEqual((await ver()).map((r) => r.tipo).sort(), ['cerrada', 'trafico']);
+  await dueno("update privado.reportes_parada set hora = hora - interval '100 minutes'"); assert.equal((await ver()).length, 0);
+  await assert.rejects(di(20, 'cerrada', true, 'Inventada'), /no existe/); await assert.rejects(di(20, 'groseria')); await assert.rejects(db.query('select * from privado.reportes_parada'));
+  for (let i = 0; i < 30; i++) await di(100 + i, 'acaba').catch(() => {}); await assert.rejects(di(200, 'acaba'), /Demasiados/);
+});
+test('reportes: solo los que le importan a tu viaje', () => {
+  const v = (a: string, b: string) => planear(parada(a)!, parada(b)!)!, r = (linea: number, sentido: 0 | 1, estacion: string, tipo: Reporte['tipo']): Reporte => ({ linea, sentido, estacion, tipo, personas: 1, hace: 100 });
+  const t = v('3|Prados Agua Azul', '3|Las Torres'); assert.deepEqual(lugarDe(t[0]), { linea: 5, sentido: 1, estacion: 'Prados Agua Azul' }); assert.equal(lugarDe(v('3|Las Torres', '3|Alpha')[0]).linea, 3);
+  const n = (...x: Reporte[]) => deTuViaje(x, t).length;
+  assert.equal(n(r(5, 1, 'Prados Agua Azul', 'paso')), 1); assert.equal(n(r(5, 0, 'Prados Agua Azul', 'paso')), 0); assert.equal(n(r(3, 1, 'Las Torres', 'paso')), 0);
+  assert.equal(n(r(3, 0, 'Las Torres', 'cerrada')), 1); assert.equal(n(r(3, 1, 'Cristal', 'trafico')), 1); assert.equal(n(r(3, 0, 'Cristal', 'trafico'), r(1, 1, 'Las Torres', 'cerrada')), 0);
+  assert.equal(cuantos(r(1, 0, 'x', 'paso')), '1 persona, sin confirmar, hace 2 min');
+});
