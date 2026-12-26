@@ -1,4 +1,4 @@
--- Servicio Valsequillo-Alpha de la Línea 3, guardado como línea 5. Correr una vez, si tu servidor es anterior a la 0.5.0.
+-- Servicio Valsequillo-Alpha de la Línea 3, guardado como línea 5. Correr una vez, si tu servidor es anterior a la 0.4.3.
 -- Las apps anteriores siguen igual: no muestran los camiones de la línea 5.
 begin;
 alter table public.viajes drop constraint viajes_linea_check, add constraint viajes_linea_check check (linea between 1 and 5);
