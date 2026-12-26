@@ -26,5 +26,6 @@ test('reportes: solo los que le importan a tu viaje', () => {
   const n = (...x: Reporte[]) => deTuViaje(x, t).length;
   assert.equal(n(r(5, 1, 'Prados Agua Azul', 'paso')), 1); assert.equal(n(r(5, 0, 'Prados Agua Azul', 'paso')), 0); assert.equal(n(r(3, 1, 'Las Torres', 'paso')), 0);
   assert.equal(n(r(3, 0, 'Las Torres', 'cerrada')), 1); assert.equal(n(r(3, 1, 'Cristal', 'trafico')), 1); assert.equal(n(r(3, 0, 'Cristal', 'trafico'), r(1, 1, 'Las Torres', 'cerrada')), 0);
+  assert.deepEqual(deTuViaje([r(5, 1, 'Prados Agua Azul', 'acaba'), r(3, 1, 'Cristal', 'trafico'), r(3, 0, 'Las Torres', 'cerrada')], t).map((x) => x.tipo), ['cerrada', 'trafico', 'acaba'], 'primero lo que más afecta');
   assert.equal(cuantos(r(1, 0, 'x', 'paso')), '1 persona, sin confirmar, hace 2 min');
 });

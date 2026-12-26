@@ -22,7 +22,7 @@ Pon en qué parada estás y a cuál vas. Si alguien viene compartiendo, ves en c
 
 Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a compartir. Puedes apagar la pantalla: te avisa antes de tu parada y deja de compartir sola cuando llegas. De paso te pregunta si va lleno, cómo está el clima y si jala el wifi (o si de plano ni hay). Contestar es opcional, pero le ayuda al que viene atrás.
 
-Desde la parada también puedes avisar con un toque: si acaba de pasar uno, si pasó y no se paró, si llevas mucho esperando, si la estación está cerrada o si hay desvío o tráfico. Los avisos caducan solos, entre 15 minutos y 2 horas. En la pestaña Líneas están los teléfonos de emergencias y del RUTA.
+Desde la parada también puedes avisar, en **Reportar o pedir ayuda**: si acaba de pasar uno, si pasó y no se paró, si llevas mucho esperando, si la estación está cerrada o si hay desvío o tráfico. Los avisos caducan solos, entre 15 minutos y 2 horas. Ahí mismo, y en la pestaña Líneas, están los teléfonos de emergencias y del RUTA.
 
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.

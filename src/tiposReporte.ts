@@ -18,6 +18,7 @@ export const cuantos = (r: Reporte) => `${r.personas === 1 ? '1 persona, sin con
 /** Dónde se guarda un reporte. En el tramo compartido de la Línea 3 siempre es la 3, para que se sumen los de los dos servicios. */
 export const lugarDe = (t: Tramo) => ({ linea: t.linea === 5 && sentido(3, t.sentido).estaciones.some((e) => e.nombre === t.sube.nombre) ? 3 : t.linea, sentido: t.sentido, estacion: t.sube.nombre });
 
-/** Los que le importan a tu viaje: lo de tu parada, si cerraron donde bajas y el tráfico de tu línea en tu sentido. */
+const PESO: Tipo[] = ['cerrada', 'trafico', 'paso', 'espera', 'acaba'];
+/** Los que le importan a tu viaje: lo de tu parada, si cerraron donde bajas y el tráfico de tu línea en tu sentido. Primero lo que más te afecta. */
 export const deTuViaje = (todos: Reporte[], tramos: Tramo[]) => todos.filter((r) => tramos.some((t, i) => numero(r.linea) === numero(t.linea)
-  && ((r.sentido === t.sentido && ((i === 0 && r.estacion === t.sube.nombre) || r.tipo === 'trafico')) || (r.tipo === 'cerrada' && [t.sube.nombre, t.baja.nombre].includes(r.estacion)))));
+  && ((r.sentido === t.sentido && ((i === 0 && r.estacion === t.sube.nombre) || r.tipo === 'trafico')) || (r.tipo === 'cerrada' && [t.sube.nombre, t.baja.nombre].includes(r.estacion))))).sort((x, y) => PESO.indexOf(x.tipo) - PESO.indexOf(y.tipo) || y.personas - x.personas);

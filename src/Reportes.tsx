@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distancia, tolerancia } from './linea';
 import type { Tramo } from './red';
 import { cuantos, dice, dura, lugarDe, TIPOS, type Reporte, type Tipo } from './tiposReporte';
 import * as servidor from './servidor';
-import { Boton, Text, texto, useTema } from './ui';
+import { Boton, COLOR, Text, texto, useTema } from './ui';
 import { ubicar } from './viaje';
 
 type Lugar = Pick<Reporte, 'linea' | 'sentido' | 'estacion'>;
@@ -21,38 +22,59 @@ async function mandar(l: Lugar, tipo: Tipo, sigue: boolean) {
   await AsyncStorage.setItem('reportes', JSON.stringify(g));
 }
 
-/** Lo que otros reportan de tu viaje, y el botón para reportar desde tu parada. */
+const donde = (r: Reporte) => `${r.tipo === 'trafico' ? 'Cerca de' : 'En'} ${r.estacion}`;
+
+/** Lo que otros reportan de tu viaje, en corto, y la entrada para reportar. En la pestaña Líneas están todos. */
 export function Reportes({ lista, tramo, refrescar }: { lista: Reporte[]; tramo: Tramo; refrescar: () => Promise<void> }) {
-  const { s } = useTema(), [abierto, setAbierto] = useState(false), [ocupado, setOcupado] = useState(false), [nota, setNota] = useState('');
+  const { s } = useTema(), [abierto, setAbierto] = useState(false), [nota, setNota] = useState('');
   const aqui = lugarDe(tramo), lugar = `${aqui.linea}|${aqui.sentido}|${aqui.estacion}`;
   useEffect(() => { setAbierto(false); setNota(''); }, [lugar]);
-  const hacer = async (l: Lugar, tipo: Tipo, sigue: boolean, enParada: boolean) => {
-    setOcupado(true); setNota('');
-    try {
-      if (enParada) { // se revisa en el teléfono: la ubicación no se manda
-        const u = await ubicar();
-        if (distancia(u.punto, [tramo.sube.lat, tramo.sube.lon]) > CERCA + tolerancia(u.precision)) throw new Error(`Solo se reporta estando en ${tramo.sube.nombre}.`);
-      }
-      await mandar(l, tipo, sigue);
-      setAbierto(false); setNota('Gracias, ya lo ven los demás.');
-      await refrescar();
-    } catch (x) { setNota(texto(x)); }
-    setOcupado(false);
-  };
   return (
     <View style={{ gap: 10 }}>
-      {lista.map((r) => (
-        <View key={`${r.linea}|${r.sentido}|${r.estacion}|${r.tipo}`} style={[s.boton, { gap: 8, paddingVertical: 12 }]}>
-          <View><Text style={[s.txt, { fontWeight: '800' }]}>{dice(r.tipo)}</Text><Text style={s.suave}>{r.tipo === 'trafico' ? 'Cerca de' : 'En'} {r.estacion}. {cuantos(r)}.</Text></View>
-          {dura(r.tipo) && <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Boton centro style={{ flex: 1 }} t="Sigue igual" off={ocupado} onPress={() => hacer(r, r.tipo, true, false)} /><Boton centro style={{ flex: 1 }} t="Ya no" off={ocupado} onPress={() => hacer(r, r.tipo, false, false)} /></View>}
-        </View>))}
+      {lista.slice(0, 2).map((r) => (
+        <View key={`${r.linea}|${r.sentido}|${r.estacion}|${r.tipo}`}>
+          <Text style={[s.txt, { fontWeight: '800' }]}>{dice(r.tipo)}</Text><Text style={s.suave}>{donde(r)}. {cuantos(r)}.</Text></View>))}
+      {lista.length > 2 && <Text style={s.suave}>{lista.length === 3 ? 'Hay otro reporte' : `Hay otros ${lista.length - 2} reportes`} en la pestaña Líneas.</Text>}
       {!!nota && <Text style={s.suave} accessibilityLiveRegion="polite">{nota}</Text>}
-      {abierto ? <><View><Text style={s.h2}>¿Qué pasa en {tramo.sube.nombre}?</Text><Text style={s.suave}>Es anónimo y se borra solo. Tu ubicación no se manda.</Text></View>
-        {TIPOS.map((t) => <Boton key={t.tipo} t={t.boton} off={ocupado} onPress={() => hacer(aqui, t.tipo, true, true)} />)}
-        <Pressable accessibilityRole="button" onPress={() => setAbierto(false)} style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}><Text style={s.botonT}>Cancelar</Text></Pressable></>
-        : <Boton centro t="Reportar algo en tu parada" onPress={() => { setNota(''); setAbierto(true); }} />}
+      <Boton centro t="Reportar o pedir ayuda" onPress={() => { setNota(''); setAbierto(true); }} />
+      {abierto && <Reportar aqui={aqui} tramo={tramo} lista={lista.filter((r) => dura(r.tipo) && r.linea === aqui.linea && r.sentido === aqui.sentido && r.estacion === aqui.estacion)}
+        cerrar={() => setAbierto(false)} listo={() => { setAbierto(false); setNota('Gracias, ya lo ven los demás.'); refrescar(); }} />}
     </View>
+  );
+}
+
+function Reportar({ aqui, tramo, lista, cerrar, listo }: { aqui: Lugar; tramo: Tramo; lista: Reporte[]; cerrar: () => void; listo: () => void }) {
+  const { s, c } = useTema(), m = useSafeAreaInsets(), [ocupado, setOcupado] = useState(false), [error, setError] = useState('');
+  const hacer = async (tipo: Tipo, sigue: boolean) => {
+    setOcupado(true); setError('');
+    try { // se revisa en el teléfono: la ubicación no se manda
+      const u = await ubicar();
+      if (Date.now() - u.hora > 60000) throw new Error('El GPS todavía no te ubica bien. Intenta otra vez en unos segundos.');
+      if (distancia(u.punto, [tramo.sube.lat, tramo.sube.lon]) > CERCA + tolerancia(u.precision)) throw new Error(`Solo se reporta estando en ${aqui.estacion}.`);
+      await mandar(aqui, tipo, sigue);
+      listo();
+    } catch (x) { setError(texto(x)); setOcupado(false); }
+  };
+  return (
+    <Modal visible animationType="slide" onRequestClose={cerrar}>
+      <View style={{ flex: 1, backgroundColor: c.fondo }}>
+        <View style={[s.cabeza, { backgroundColor: COLOR[aqui.linea], paddingTop: m.top + 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }]}>
+          <Text style={[s.marca, { flex: 1 }]}>¿Qué pasa en {aqui.estacion}?</Text>
+          <Pressable accessibilityRole="button" onPress={cerrar} style={s.contorno}><Text style={s.contornoT}>Cerrar</Text></Pressable>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: m.bottom + 16, gap: 10 }}>
+          <Text style={s.suave}>Es anónimo y se borra solo. Tu ubicación no se manda.</Text>
+          {!!error && <Text style={s.aviso} accessibilityLiveRegion="polite">{error}</Text>}
+          {ocupado && <Text style={s.suave} accessibilityLiveRegion="polite">Revisando que estés en la parada…</Text>}
+          {TIPOS.map((t) => { const ya = lista.find((r) => r.tipo === t.tipo); return ya ? (
+            <View key={t.tipo} style={{ gap: 8, paddingVertical: 6 }}>
+              <View><Text style={[s.txt, { fontWeight: '800' }]}>{dice(t.tipo)}</Text><Text style={s.suave}>{cuantos(ya)}. ¿Sigue igual?</Text></View>
+              <View style={{ flexDirection: 'row', gap: 8 }}><Boton centro style={{ flex: 1 }} t="Sigue igual" off={ocupado} onPress={() => hacer(t.tipo, true)} /><Boton centro style={{ flex: 1 }} t="Ya no" off={ocupado} onPress={() => hacer(t.tipo, false)} /></View>
+            </View>) : <Boton key={t.tipo} t={t.boton} off={ocupado} onPress={() => hacer(t.tipo, true)} />; })}
+          <Ayuda />
+        </ScrollView>
+      </View>
+    </Modal>
   );
 }
 

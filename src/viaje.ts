@@ -65,7 +65,7 @@ export async function ubicarCallado(): Promise<Punto | null> {
 
 /** Dónde está el teléfono, pidiendo permiso si hace falta. */
 export async function ubicar(): Promise<Lectura> {
-  if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Sin permiso de ubicación no se puede saber en qué camión vas.');
+  if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Sin permiso de ubicación no se puede saber dónde estás.');
   const l = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
   return { punto: [l.coords.latitude, l.coords.longitude], precision: l.coords.accuracy, hora: l.timestamp };
 }
