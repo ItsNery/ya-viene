@@ -22,6 +22,8 @@ Pon en qué parada estás y a cuál vas. Si alguien viene compartiendo, ves en c
 
 Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a compartir. Puedes apagar la pantalla: te avisa antes de tu parada y deja de compartir sola cuando llegas. De paso te pregunta si va lleno, cómo está el clima y si jala el wifi (o si de plano ni hay). Contestar es opcional, pero le ayuda al que viene atrás.
 
+Desde la parada también puedes avisar con un toque: si acaba de pasar uno, si pasó y no se paró, si llevas mucho esperando, si la estación está cerrada o si hay desvío o tráfico. Los avisos caducan solos, entre 15 minutos y 2 horas. En la pestaña Líneas están los teléfonos de emergencias y del RUTA.
+
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
 
@@ -36,6 +38,7 @@ Para que no digas que no te avisamos:
 - **Conexión:** como cualquier servicio en internet, Supabase (donde vive el servidor) registra las conexiones con su dirección IP. En el plan que usamos, esos registros duran [un día](https://supabase.com/pricing).
 - **Abuso:** para que nadie llene la app de camiones inventados, al empezar un viaje guardamos una huella de tu conexión. No es tu IP ni está ligada a tu viaje, y se borra pasados 10 minutos, cuando alguien empieza otro.
 - **Si vas solo compartiendo:** quien ya sepa que vas en ese camión puede ver por dónde va. Si eso te preocupa, no compartas ese viaje; la app te sirve igual para ver los demás.
+- **Reportes desde la parada:** guardamos la parada, qué reportaste y la hora, con un número al azar distinto para cada reporte. Tu celular revisa que estés cerca, pero no manda tu ubicación. También guardamos la misma huella de tu conexión, para frenar abusos. Dejan de verse en 2 horas o menos, y se borran pasadas 3, cuando alguien más reporta.
 - **Versiones:** al abrir la app, le pregunta a nuestro servidor cuál es la última. No manda la tuya ni nada de tu celular.
 - **Paradas:** cuando no viene ningún camión, la app le pregunta al servidor hace cuánto pasó uno por tu parada. Esa consulta no se guarda en nuestra base.
 
@@ -49,6 +52,7 @@ Está en pruebas, así que tómala con calma:
 - El ramal a Limones de la Línea 2 todavía no está.
 - Si van dos camiones pegados, se ven como uno.
 - Le ponemos límites a los camiones falsos, pero alguien muy necio todavía podría colar uno.
+- Los reportes desde la parada los hace la gente y nadie los revisa. Si dice "sin confirmar", es que solo lo dijo una persona.
 - Los colores de las líneas los escogimos nosotros, no son los oficiales.
 
 ¿Algo salió mal o el tiempo no cuadró? [Cuéntanos aquí](https://github.com/ItsNery/ya-viene/issues) qué línea era, en qué parada estabas y qué celular tienes.

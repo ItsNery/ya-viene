@@ -32,21 +32,23 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `scripts/lineas.py`: `NO_PARA` lista las estaciones donde el camión solo para en un sentido, porque el KMZ no lo dice. Si la cambias, corrige también `servidor/esquema.sql`.
 - `App.tsx` es la pantalla de viaje; `src/Escena.tsx`, el camión llegando a tu estación; `src/MapaLinea.tsx`, la línea con sus camiones; `src/Lineas.tsx`, la otra pestaña. Colores y estilos, claros y oscuros, están en `src/ui.tsx`.
 - `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
+- `src/Reportes.tsx`: reportes desde la parada y teléfonos; las opciones y cuáles le importan a tu viaje están en `src/tiposReporte.ts`. Cuánto dura cada uno está en `reportes_parada()`, en el servidor.
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
 
 ## Qué guarda el servidor
 - `public.viajes`: id al azar, línea, sentido, metros sobre la línea y horas. Al bajarte se borra. Si no se pudo, deja de mostrarse a los 90 segundos y se borra cuando alguien arranca otro viaje, pasada una hora.
 - `public.reportes`: las respuestas (lleno, clima, wifi). Se borran junto con el viaje.
+- `privado.reportes_parada`: línea, sentido, estación, qué se reportó, si sigue y la hora. El id es al azar, distinto para cada reporte, y sirve para no contar dos veces a la misma persona. Se borran pasadas 3 horas, cuando alguien más reporta.
 - `privado.pasos`: a qué hora pasó el último camión por cada tramo de 250 m. No dice cuál camión ni qué viaje.
 - `privado.tramos`: por mes, tipo de día y hora, cuánto se tarda en cruzar cada tramo de 250 m y cuánto pasó desde el camión anterior. Solo sumas y cuántos registros van.
 - `privado.conteos`: por mes, tipo de día y hora, cuántas subidas y bajadas hubo en cada estación. Van por separado a propósito, para no poder armar el viaje de nadie.
-- `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje. No está ligado al viaje y se borra pasados 10 minutos, cuando alguien arranca otro.
+- `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje o hizo un reporte. No está ligado a ninguno de los dos y se borra pasados 10 minutos, cuando alguien empieza un viaje o reporta.
 
 Los viajes no se guardan ni para analizarlos: lo útil se suma en el momento y el viaje se borra. Las sumas sí se quedan.
 
 Nadie lee las tablas directo: todo pasa por las funciones de `servidor/esquema.sql`. Aparte, Supabase guarda sus propios registros de conexión, con la IP.
 
-El servidor también rechaza saltos imposibles, permite 40 viajes nuevos por conexión cada 10 minutos y solo muestra camiones que avanzan: 100 m para aparecer y al menos otros 100 m cada 10 minutos.
+El servidor también rechaza saltos imposibles, permite 40 viajes nuevos y 30 reportes por conexión cada 10 minutos y solo muestra camiones que avanzan: 100 m para aparecer y al menos otros 100 m cada 10 minutos.
 
 ## Ver las estadísticas
 En el **SQL Editor** de Supabase. El resultado se puede bajar como CSV, y conviene hacerlo de vez en cuando porque el plan gratis no incluye respaldos.
