@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text as RNText, TextInput as RNTextInput, useColorScheme, View, type TextInputProps, type TextProps } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Camion } from './linea';
 import { numero } from './red';
 
@@ -44,6 +45,9 @@ const estilos = (o: boolean) => {
 };
 const DIA = estilos(false), NOCHE = estilos(true);
 export const useTema = () => (useColorScheme() === 'dark' ? NOCHE : DIA);
+
+/** Tapa lo que pasa por detrás de la hora y la batería al deslizar. */
+export const Franja = ({ linea }: { linea: number }) => <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: useSafeAreaInsets().top, backgroundColor: COLOR[linea] }} />;
 
 export function Chip({ linea: l, lado = 34 }: { linea: number; lado?: number }) {
   const { s } = useTema(), linea = numero(l);

@@ -4,15 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { porDonde, type Camion } from './linea';
 import { MapaLinea } from './MapaLinea';
 import { HORARIO, numero, sentido } from './red';
-import { Ayuda } from './Reportes';
 import { cuantos, dice, type Reporte } from './tiposReporte';
-import { COLOR, Etiquetas, gente, Text, useTema } from './ui';
+import { COLOR, Etiquetas, Franja, gente, Text, useTema } from './ui';
 
 export function Lineas({ lista, conectado, reportes }: { reportes: Reporte[]; lista: Camion[]; conectado: boolean }) {
   const [linea, setLinea] = useState(1), { s } = useTema(), arriba = useSafeAreaInsets().top;
   const dicen = reportes.filter((r) => numero(r.linea) === linea), van = lista.filter((c) => numero(c.linea) === linea), [abre, cierra] = HORARIO[linea];
   return (
-    <ScrollView>
+    <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingBottom: 70 }}>
       <View style={[s.cabeza, { backgroundColor: COLOR[linea], paddingTop: arriba + 16, gap: 14 }]}>
         <Text style={s.marca}>Líneas</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -35,8 +34,7 @@ export function Lineas({ lista, conectado, reportes }: { reportes: Reporte[]; li
             <Text style={[s.txt, { fontWeight: '800' }]}>{dice(r.tipo)}</Text><Text style={s.suave}>{r.tipo === 'trafico' ? 'Cerca de' : 'En'} {r.estacion}, hacia {sentido(r.linea, r.sentido).hacia}. {cuantos(r)}.</Text></View>)}</View>}
         <Text style={s.h2}>Línea {linea} en este momento</Text>
         <MapaLinea linea={linea} lista={lista} />
-        <Ayuda />
       </View>
-    </ScrollView>
+    </ScrollView><Franja linea={linea} /></View>
   );
 }
