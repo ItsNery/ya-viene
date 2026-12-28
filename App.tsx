@@ -2,6 +2,7 @@ import './src/viaje'; // registra la tarea de ubicación antes que nada
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { reloadAppAsync } from 'expo';
 import { AppState, Pressable, ScrollView, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +14,7 @@ import { MapaLinea } from './src/MapaLinea';
 import { Flotante, Reportes } from './src/Reportes';
 import { deTuViaje, type Reporte } from './src/tiposReporte';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
-import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, recorte, rumbo, rutaDesde, sentido, sirven, velBase, type Candidata, type Medidos, type Parada, type Tramo } from './src/red';
+import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, recorte, rumbo, rutaDesde, sentido, sirven, velBase, CICLO, yaCiclo, type Candidata, type Medidos, type Parada, type Tramo } from './src/red';
 import * as servidor from './src/servidor';
 import * as version from './src/version';
 import { Franja, Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, Text, texto, useTema } from './src/ui';
@@ -179,7 +180,7 @@ function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, me
             : t && <Boton linea={linea} t={ocupado ? 'Buscando tu ubicación…' : vienen[0] ? 'Ya me subí a este camión' : 'Ya me subí'} off={ocupado} onPress={meSubi} />}
           {vienen[0] && tramos && <Text style={s.suave}>Una vez arriba, tu viaje dura unos {dura}.</Text>}
           {tramos?.map((x, i) => <View key={i} style={s.tramo}><Chip linea={x.linea} /><View style={{ flex: 1 }}>
-            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? numero(tramos[i - 1].linea) === numero(x.linea) ? `Cambia de sentido en ${x.sube.nombre}${caminata(tramos[i - 1], x) < 20 ? '' : `, a unos ${redondo(caminata(tramos[i - 1], x))} m`}` : caminata(tramos[i - 1], x) < 20 ? `Ahí mismo, cambia a la Línea ${numero(x.linea)}` : `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) >= 20 ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
+            <Text style={[s.txt, { fontWeight: '800' }]}>{i ? numero(tramos[i - 1].linea) === numero(x.linea) ? `${tramos[i - 1].linea === x.linea ? 'Cambia de sentido' : `Cambia al que va a ${sentido(x.linea, x.sentido).hacia}`} en ${x.sube.nombre}${caminata(tramos[i - 1], x) < 20 ? '' : `, a unos ${redondo(caminata(tramos[i - 1], x))} m`}` : caminata(tramos[i - 1], x) < 20 ? `Ahí mismo, cambia a la Línea ${numero(x.linea)}` : `Camina unos ${redondo(caminata(tramos[i - 1], x))} m a ${x.sube.nombre}` : aPie(de, x.sube) >= 20 ? `Camina unos ${redondo(aPie(de, x.sube))} m a ${x.sube.nombre}` : `Sube en ${x.sube.nombre}`}</Text>
             <Text style={s.suave}>Hacia {rumbo(x)}. Baja en {x.baja.nombre}{i === tramos.length - 1 && aPie(a, x.baja) >= 20 ? ` y camina unos ${redondo(aPie(a, x.baja))} m a ${a.nombre}` : ''}.</Text></View></View>)}
           {!!tramos && (tramos.length > 1 || aPie(de, tramos[0].sube) >= 20 || aPie(a, tramos.at(-1)!.baja) >= 20) && <Text style={[s.suave, { marginTop: 4 }]}>Si hay que cruzar, usa el puente peatonal o el semáforo.</Text>}
           {t && <Reportes lista={viejo > 90 ? [] : deTuViaje(reportes, tramos!)} />}
@@ -212,7 +213,9 @@ function Principal() {
     if (Date.now() - medido.current > 30 * 60000) { medido.current = Date.now(); servidor.tiempos().then(setMedidos).catch(() => { medido.current = 0; }); }
     if (Date.now() - buscado.current > 6 * 3600000) { buscado.current = Date.now(); version.buscar().then(setNueva).catch(() => {}); }
     if (Date.now() - visto.current > 30000) verReportes();
-    setViaje(await leer());
+    const v = await leer();
+    if (yaCiclo() !== CICLO && (!v || v.fin)) return void reloadAppAsync(); // cambió el recorrido con la app abierta
+    setViaje(v);
     try { setLista(juntar(await servidor.camiones())); setBajado(Date.now()); } catch {} // tras 90 s sin datos la pantalla lo dice
     setAhora(Date.now());
   }, [verReportes]);

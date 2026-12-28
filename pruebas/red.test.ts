@@ -1,3 +1,4 @@
+import './antes';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cuandoAvisar, decidir, distancia, faltan, indice, llegada, porDonde, segundosEntre, VEL_BASE, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';

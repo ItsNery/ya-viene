@@ -21,11 +21,17 @@ async function apagar() {
   if (await Location.hasStartedLocationUpdatesAsync(TAREA)) await Location.stopLocationUpdatesAsync(TAREA);
 }
 
+const ESPERA = 8000;
+let cierra = 0; // cuándo se empezó a cerrar el último viaje
 export async function terminar(e: Estado, motivo: NonNullable<Estado['fin']>) {
+  cierra = Date.now();
   await guardar({ ...e, fin: motivo });
-  await apagar();
-  await quitarAviso();
-  await servidor.bajar(e.viaje.id).catch(() => {}); // si no hay señal, el servidor lo oculta a los 90 s
+  await quitarAviso().catch(() => {});
+  // Primero se avisa: con la pantalla apagada, sin la ubicación prendida Android congela la app y el aviso no sale.
+  // Si no hay señal se apaga igual, y el servidor lo oculta a los 90 s.
+  await Promise.race([servidor.bajar(e.viaje.id).catch(() => {}), new Promise((r) => setTimeout(r, ESPERA))]);
+  const y = await leer();
+  if (!y || y.fin || y.viaje.id === e.viaje.id) await apagar(); // si ya empezó otro viaje, la ubicación es de ese
 }
 
 // Corre también con la pantalla apagada. Se define al cargar la app, como pide TaskManager.
@@ -33,7 +39,8 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA, async ({
   const l = data?.locations?.at(-1);
   if (error || !l) return;
   const e = await leer();
-  if (!e || e.fin) return apagar();
+  if (!e) return apagar();
+  if (e.fin) return Date.now() - cierra < ESPERA + 2000 ? undefined : apagar(); // se está avisando; si se atoró, se apaga aquí
   const d = decidir(e.viaje, { punto: [l.coords.latitude, l.coords.longitude], precision: l.coords.accuracy, hora: l.timestamp }, sentido(e.viaje.linea, e.viaje.sentido));
   if (d.tipo === 'terminar') return terminar(e, d.motivo);
   if (d.tipo === 'enviar') {

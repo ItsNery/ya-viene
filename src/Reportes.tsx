@@ -96,7 +96,7 @@ function Reportar({ tramo, reportes, cerrar, listo }: { tramo: Tramo | null; rep
       {busca && <Text style={s.txt} accessibilityLiveRegion="polite">Viendo en qué parada estás…</Text>}
       {lejos && <Text style={s.txt} accessibilityLiveRegion="polite">Para reportar tienes que estar en la parada. La más cercana es {cerca.cerca}, a {cerca.metros < 950 ? `${Math.max(1, Math.round(cerca.metros / 100)) * 100} m` : `${Math.round(cerca.metros / 1000)} km`}.</Text>}
       {!busca && !cual && (!!lejos || !!error) && <Boton centro t="Buscar otra vez" onPress={buscar} />}
-      {!cual && !lejos && cerca && <><Text style={s.h2}>¿Hacia dónde vas?</Text>{cerca.lugares.map((l) => <Boton key={l.sentido} t={`Hacia ${l.hacia}`} onPress={() => setCual(l)} />)}</>}
+      {!cual && !lejos && cerca && <><Text style={s.h2}>¿Hacia dónde vas?</Text>{cerca.lugares.map((l) => <Boton key={`${l.linea}|${l.sentido}`} t={`Hacia ${l.hacia}`} onPress={() => setCual(l)} />)}</>}
       {cual && <><Text style={s.suave}>Hacia {cual.hacia}. Es anónimo y se borra solo. Tu ubicación no se manda.</Text>
         {TIPOS.map((t) => { const ya = dura(t.tipo) && reportes.find((r) => r.tipo === t.tipo && r.linea === cual.linea && r.sentido === cual.sentido && r.estacion === cual.estacion); return ya ? (
           <View key={t.tipo} style={{ gap: 8, paddingVertical: 6 }}>

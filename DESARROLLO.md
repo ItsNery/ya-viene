@@ -36,13 +36,14 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
 
 ## Qué guarda el servidor
-- `public.viajes`: id al azar, línea, sentido, metros sobre la línea y horas. Al bajarte se borra. Si no se pudo, deja de mostrarse a los 90 segundos y se borra cuando alguien arranca otro viaje, pasada una hora.
+- `public.viajes`: id al azar, línea, sentido, metros sobre la línea y horas. Al bajarte se borra. Si no se pudo, deja de mostrarse a los 90 segundos y se borra solo pasada una hora.
 - `public.reportes`: las respuestas (lleno, clima, wifi). Se borran junto con el viaje.
-- `privado.reportes_parada`: línea, sentido, estación, qué se reportó, si sigue y la hora. El id es al azar, distinto para cada reporte, y sirve para no contar dos veces a la misma persona. Se borran pasadas 3 horas, cuando alguien más reporta.
+- `privado.reportes_parada`: línea, sentido, estación, qué se reportó, si sigue y la hora. El id es al azar, distinto para cada reporte, y sirve para no contar dos veces a la misma persona. Se borran pasadas 3 horas.
 - `privado.pasos`: a qué hora pasó el último camión por cada tramo de 250 m. No dice cuál camión ni qué viaje.
 - `privado.tramos`: por mes, tipo de día y hora, cuánto se tarda en cruzar cada tramo de 250 m y cuánto pasó desde el camión anterior. Solo sumas y cuántos registros van.
 - `privado.conteos`: por mes, tipo de día y hora, cuántas subidas y bajadas hubo en cada estación. Van por separado a propósito, para no poder armar el viaje de nadie.
-- `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje o hizo un reporte. No está ligado a ninguno de los dos y se borra pasados 10 minutos, cuando alguien empieza un viaje o reporta.
+- `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje o hizo un reporte. No está ligado a ninguno de los dos y se borra pasados 10 minutos.
+- Lo vencido lo borra `privado.limpiar()`, cada 5 minutos con `pg_cron`. Donde no hay `pg_cron`, se borra cuando alguien empieza un viaje o reporta.
 
 Los viajes no se guardan ni para analizarlos: lo útil se suma en el momento y el viaje se borra. Las sumas sí se quedan.
 
@@ -84,6 +85,10 @@ from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 - Después de publicar una versión en Releases, avísale a la app desde el SQL Editor: `update privado.version set numero = '0.5.0';`. Hazlo al final, para no mandar a nadie a bajar algo que todavía no está.
 - Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.
 
-## Servicio Valsequillo-Alpha
+## Servicio a Alpha
+
+El 30 de diciembre de 2026 el Valsequillo-Alpha (línea 5 en los datos) se vuelve un ciclo entre Alpha y 16 de Septiembre (línea 6). La app cambia sola ese día: `CICLO` en `src/red.ts`. Van con números distintos para no mezclar sus tiempos. El trazo del ciclo es el mapa oficial, en `datos-fuente/`. Ese mapa solo marca el andén 12a de Camacho, así que la app supone que hacia Alpha no para ahí; si resulta que sí, se quita de `NO_PARA` en `scripts/lineas.py` y se agrega en `privado.estaciones`. En un servidor en uso: `servidor/cambios/007-ciclo-alpha.sql`.
+
+Lo que sigue es del servicio anterior y se puede quitar cuando ya nadie use una versión vieja.
 
 La Línea 3 tiene dos servicios: Valsequillo-CAPU y Valsequillo-Alpha. En los datos y en el servidor el segundo es la línea 5; en pantalla siempre dice Línea 3 (`numero()` en `src/red.ts`). RUTA no publica su trazo, así que sale de `datos-fuente/ramal-alpha.json`, dibujado a mano de Cristal a Alpha. Para ponerlo en un servidor en uso: `servidor/cambios/005-alpha.sql`.

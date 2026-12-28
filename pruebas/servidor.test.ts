@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { SENTIDOS } from '../src/red';
+import { TODOS } from '../src/red';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');
 async function abrir() {
@@ -92,5 +92,22 @@ test('último paso: guarda cuándo pasó por cada parada, sin contar inventos', 
 
 test('el servidor conoce el largo de cada línea', () => {
   const m = sql.match(/array\[(\[.*?\])\]\)\[p_linea/)![1], largos = JSON.parse(`[${m}]`);
-  for (const s of SENTIDOS) assert.equal(largos[s.linea - 1][s.sentido], Math.round(s.acum.at(-1)!), `L${s.linea} ${s.sentido}`);
+  for (const s of TODOS) assert.equal(largos[s.linea - 1][s.sentido], Math.round(s.acum.at(-1)!), `L${s.linea} ${s.sentido}`);
+});
+
+test('servidor: limpia solo lo vencido y conoce el ciclo a Alpha', async () => {
+  const { db, dueno, comparte, pasan } = await abrir();
+  const quedan = async () => { await db.exec('reset role'); const r = (await db.query<any>('select (select count(*)::int from public.viajes) v, (select count(*)::int from privado.intentos) i')).rows[0]; await db.exec('set role anon'); return [r.v, r.i]; };
+  await comparte(1, 1, 60, 6); await pasan(3000); await comparte(2, 0, 20, 6);
+  await dueno('select privado.limpiar()'); assert.deepEqual(await quedan(), [2, 1]);
+  await pasan(700); await dueno('select privado.limpiar()'); assert.deepEqual(await quedan(), [1, 0]);
+  await assert.rejects(db.query('select privado.limpiar()')); await assert.rejects(comparte(3, 0, 1900, 6), /no existe/);
+});
+test('servidor: el cambio 007 deja un servidor en uso igual que uno nuevo', async () => {
+  const cambio = readFileSync(new URL('../servidor/cambios/007-ciclo-alpha.sql', import.meta.url), 'utf8'), { db } = await abrir();
+  await db.exec('reset role');
+  const foto = async () => JSON.stringify((await db.query(`select (select json_agg(e order by linea, sentido, estacion) from privado.estaciones e) e, (select pg_get_constraintdef(oid) from pg_constraint where conname = 'viajes_linea_check') c, (select json_agg(json_build_array(proname, prosrc, proacl::text) order by proname) from pg_proc where pronamespace in ('public'::regnamespace, 'privado'::regnamespace)) f`)).rows);
+  const nuevo = await foto();
+  await db.exec("delete from privado.estaciones where linea = 6; alter table public.viajes drop constraint viajes_linea_check, add constraint viajes_linea_check check (linea between 1 and 5); drop function privado.limpiar(); create or replace function public.compartir(p_viaje uuid, p_linea int, p_sentido int, p_metros real) returns void language plpgsql security definer set search_path = '' as $$ begin end $$");
+  assert.notEqual(await foto(), nuevo); await db.exec(cambio); assert.equal(await foto(), nuevo);
 });

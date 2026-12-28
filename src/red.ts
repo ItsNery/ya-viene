@@ -2,18 +2,26 @@
 import datos from './lineas.json';
 import { type Camion, acumular, distancia, indice, proyectar, segundosEntre, tolerancia, VEL_BASE, type Tiempos, type Estacion, type Punto, type Sentido } from './linea';
 
-export const SENTIDOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
+/** El 30 de diciembre de 2026 el servicio Valsequillo-Alpha (5) se vuelve el ciclo Alpha-16 de Septiembre (6). Se decide al abrir la app. */
+export const yaCiclo = () => Date.now() >= Date.UTC(2026, 11, 30, 6);
+export const CICLO = yaCiclo();
+export const TODOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
   linea: l.id, sentido: i as 0 | 1, hacia: s.hacia, traza: s.traza as Punto[], acum: acumular(s.traza as Punto[]), estaciones: s.estaciones,
 })));
-export const sentido = (linea: number, s: 0 | 1) => SENTIDOS.find((x) => x.linea === linea && x.sentido === s)!;
+/** Los que corren hoy. */
+export const SENTIDOS = TODOS.filter((s) => s.linea !== (CICLO ? 5 : 6));
+/** También encuentra el servicio que no corre: puede haber un viaje empezado o gente con una versión anterior. */
+export const sentido = (linea: number, s: 0 | 1) => TODOS.find((x) => x.linea === linea && x.sentido === s)!;
 
-/** El 5 es el servicio Valsequillo-Alpha: para la gente es Línea 3, con otro final. */
-export const numero = (linea: number) => (linea === 5 ? 3 : linea);
+/** El 5 y el 6 son los servicios a Alpha: para la gente son Línea 3. */
+export const numero = (linea: number) => (linea === 5 || linea === 6 ? 3 : linea);
+/** Si pasan por los mismos andenes hacia el mismo lado. El ciclo va aparte: sus camiones no son los de la 3. */
+export const mismo = (a: number, b: number) => numero(a) === numero(b) && (a === 6) === (b === 6);
 const CRISTAL = ([0, 1] as const).map((s) => [3, 5].map((l) => sentido(l, s).estaciones.find((e) => e.nombre === 'Cristal')!.metros));
 /** En qué metro del otro servicio de la Línea 3 va un camión, mientras van por la misma calle. Null si ya no. */
 export function enLinea(c: { linea: number; sentido: 0 | 1; metros: number }, linea: number): number | null {
   if (c.linea === linea) return c.metros;
-  if (numero(c.linea) !== numero(linea)) return null;
+  if (!mismo(c.linea, linea)) return null;
   const [de, a] = c.linea === 3 ? CRISTAL[c.sentido] : [...CRISTAL[c.sentido]].reverse();
   return (c.sentido ? c.metros >= de - 60 : c.metros <= de + 60) ? c.metros + a - de : null;
 }
@@ -21,8 +29,9 @@ export function enLinea(c: { linea: number; sentido: 0 | 1; metros: number }, li
 export function juntar(lista: Camion[]): Camion[] {
   const r = lista.filter((c) => c.linea !== 5).map((c) => ({ ...c }));
   for (const c of lista.filter((x) => x.linea === 5)) {
-    const m = c.sentido ? enLinea(c, 3) : null, o = m === null ? undefined : r.find((x) => x.linea === 3 && x.sentido === 1 && Math.abs(x.metros - m) <= 150);
-    if (!o) { r.push(c); continue; }
+    const m = c.sentido || CICLO ? enLinea(c, 3) : null, o = m === null ? undefined : r.find((x) => x.linea === 3 && x.sentido === c.sentido && Math.abs(x.metros - m) <= 150);
+    // Con el ciclo ya no hay servicio 5: si alguien lo manda desde una versión anterior, va en un camión de la 3.
+    if (!o) { if (!CICLO) r.push(c); else if (m !== null) r.push({ ...c, linea: 3, metros: m }); continue; }
     o.personas += c.personas;
     if (c.hace < o.hace) { o.hace = c.hace; o.metros = m!; }
     o.reportes = { ...o.reportes };
@@ -32,7 +41,7 @@ export function juntar(lista: Camion[]): Camion[] {
 }
 
 /** Horas en que corre cada línea troncal, según ruta.puebla.gob.mx (diciembre de 2026). */
-export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23], 3: [5, 23], 4: [5, 22], 5: [5, 23] };
+export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23], 3: [5, 23], 4: [5, 22], 5: [5, 23], 6: [5, 23] };
 /** Velocidad supuesta mientras no haya viajes medidos. RUTA programa la Línea 4 completa en una hora: va por Periférico y es más rápida. */
 export const velBase = (linea: number) => (linea === 4 ? 31400 / 3600 : VEL_BASE);
 /** Puebla está siempre en UTC-6. */

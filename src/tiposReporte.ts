@@ -1,6 +1,6 @@
 // Reportes desde la parada: un toque, sin texto libre, y se borran solos.
 import { distancia, tolerancia, type Punto } from './linea';
-import { numero, sentido, SENTIDOS, type Tramo } from './red';
+import { mismo, numero, sentido, SENTIDOS, type Tramo } from './red';
 
 export const TIPOS = [
   { tipo: 'acaba', boton: 'Acaba de pasar uno', dice: 'Vieron pasar un camión' },
@@ -22,11 +22,11 @@ const CERCA = 250; // metros a la parada para poder reportar
 export function dondeReportar(p: Punto, precision: number | null, tramo?: Tramo | null): { lugares: Lugar[]; cerca: string; metros: number } {
   // Donde termina un sentido no se espera camión.
   const todas = SENTIDOS.flatMap((s) => s.estaciones.slice(0, -1).map((e) => ({ s, e, d: distancia(p, [e.lat, e.lon]) }))).sort((x, y) => x.d - y.d), hasta = CERCA + tolerancia(precision);
-  const mia = tramo && todas.find((x) => x.d <= hasta && numero(x.s.linea) === numero(tramo.linea) && x.s.sentido === tramo.sentido && x.e.nombre === tramo.sube.nombre), una = mia ?? todas[0];
+  const mia = tramo && todas.find((x) => x.d <= hasta && mismo(x.s.linea, tramo.linea) && x.s.sentido === tramo.sentido && x.e.nombre === tramo.sube.nombre), una = mia ?? todas[0];
   const lugares: Lugar[] = [];
   // En la parte compartida de la Línea 3 siempre se guarda como 3, para que se sumen los de los dos servicios.
-  for (const x of una.d > hasta ? [] : todas.filter((x) => x.e.nombre === una.e.nombre && numero(x.s.linea) === numero(una.s.linea) && (!mia || x.s.sentido === mia.s.sentido)).sort((x, y) => x.s.linea - y.s.linea)) {
-    const ya = lugares.find((l) => l.sentido === x.s.sentido);
+  for (const x of una.d > hasta ? [] : todas.filter((x) => x.e.nombre === una.e.nombre && numero(x.s.linea) === numero(una.s.linea) && (!mia || (x.s.sentido === mia.s.sentido && mismo(x.s.linea, mia.s.linea)))).sort((x, y) => x.s.linea - y.s.linea)) {
+    const ya = lugares.find((l) => l.sentido === x.s.sentido && mismo(l.linea, x.s.linea));
     if (!ya) lugares.push({ linea: x.s.linea, sentido: x.s.sentido, estacion: x.e.nombre, hacia: x.s.hacia });
     else if (ya.hacia !== x.s.hacia) ya.hacia += ` o ${x.s.hacia}`;
   }
@@ -36,4 +36,4 @@ export function dondeReportar(p: Punto, precision: number | null, tramo?: Tramo 
 const PESO: Tipo[] = ['cerrada', 'trafico', 'paso', 'espera', 'acaba'];
 /** Los que le importan a tu viaje: lo de tu parada, si cerraron donde bajas y el tráfico de tu línea en tu sentido. Primero lo que más te afecta. */
 export const deTuViaje = (todos: Reporte[], tramos: Tramo[]) => todos.filter((r) => tramos.some((t, i) => numero(r.linea) === numero(t.linea)
-  && ((r.sentido === t.sentido && ((i === 0 && r.estacion === t.sube.nombre) || r.tipo === 'trafico')) || (r.tipo === 'cerrada' && [t.sube.nombre, t.baja.nombre].includes(r.estacion))))).sort((x, y) => PESO.indexOf(x.tipo) - PESO.indexOf(y.tipo) || y.personas - x.personas);
+  && ((mismo(r.linea, t.linea) && r.sentido === t.sentido && ((i === 0 && r.estacion === t.sube.nombre) || r.tipo === 'trafico')) || (r.tipo === 'cerrada' && [t.sube.nombre, t.baja.nombre].includes(r.estacion))))).sort((x, y) => PESO.indexOf(x.tipo) - PESO.indexOf(y.tipo) || y.personas - x.personas);

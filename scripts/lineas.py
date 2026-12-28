@@ -8,12 +8,16 @@ L = [  # id, archivo, trazos de ida y de regreso, y a dónde va cada uno
     (2, 'TRONCAL_-_Margaritas-Diagonal.kmz', ('Ida', 'Margaritas'), ('Regreso', 'Diagonal')),
     (3, 'TRONCAL_1_-_Valsequillo_-_CAPU.kmz', ('Ida', 'CAPU'), ('Regreso', 'Valsequillo')),
     (4, 'Troncal_FINSA_-_Valsequillo.kmz', ('Troncal L4 FINSA - Valsequillo', 'Valsequillo'), ('Troncal L4 Valsequillo - FINSA', 'FINSA')),
+    # El ciclo que reemplaza al servicio a Alpha. El sentido 0 es el que va como la Línea 3 hacia CAPU.
+    (6, 'Troncal_-_Alpha_-_16_de_Septiembre.kmz', ('Regreso _ Alpha - 16 de Septiembre', '16 de Septiembre'), ('Ida _ 16 de Septiembre - Alpha', 'Alpha')),
 ]
 FIJOS = {'Villas Periérico': 'Villas Periférico', 'Heroes': 'Héroes', 'Finsa': 'FINSA', 'Parque Finsa': 'Parque FINSA', 'Cfe San Lorenzo': 'CFE San Lorenzo',
          'Villas Perierico': 'Villas Periférico', 'Recta A Cholula': 'Recta a Cholula', '16 De Septiembre': '16 de Septiembre', 'Hospital De La Mujer': 'Hospital de la Mujer',
          'Atlixcayotl': 'Atlixcáyotl', 'Tunel 5 de mayo': 'Túnel 5 de Mayo', 'Sanctorum': 'Sanctórum', 'Diagonal Ote.': 'Diagonal Oriente', 'Diagonal Pte.': 'Diagonal Poniente'}
 # El KMZ pone todas las estaciones en los dos sentidos, pero en estas el camión solo para en uno (visto en la calle).
-NO_PARA = {(2, 'Margaritas'): {'Diagonal Oriente', 'IMSS'}, (2, 'Diagonal'): {'Zaragoza'}, (4, 'Valsequillo'): {'Explanada'}}
+NO_PARA = {(2, 'Margaritas'): {'Diagonal Oriente', 'IMSS'}, (2, 'Diagonal'): {'Zaragoza'}, (4, 'Valsequillo'): {'Explanada'},
+           # Por confirmar: el mapa oficial del ciclo solo marca el andén 12a de Camacho, que es el que va hacia 16 de Septiembre.
+           (6, 'Alpha'): {'C.C. Camacho Espíritu'}}
 t = lambda e: e.tag.split('}')[-1]
 K = 111320; C = math.cos(math.radians(19.05))
 xy = lambda p: (p[1] * K * C, p[0] * K)
@@ -73,5 +77,5 @@ for i, hacia in enumerate(('Alpha', 'Valsequillo')):
     else: T = ramal['regreso'] + [p for p, m in zip(T, metros) if m > corte]; E = list(ramal['estaciones'].items())[::-1] + [(e['nombre'], (e['lat'], e['lon'])) for e in E[k:]]
     T = [[round(a, 5), round(b, 5)] for a, b in T]
     S.append({'hacia': hacia, 'traza': T, 'estaciones': [{'nombre': n, 'lat': round(p[0], 5), 'lon': round(p[1], 5), 'metros': round(minimos(p, T)[0][0])} for n, p in E]})
-salida.append({'id': 5, 'sentidos': S})
+salida.append({'id': 5, 'sentidos': S}); salida.sort(key=lambda l: l['id'])
 (R / 'src' / 'lineas.json').write_text(json.dumps(salida, ensure_ascii=False, separators=(',', ':')))

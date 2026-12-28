@@ -6,7 +6,7 @@ La mantenemos los mismos usuarios del RUTA de Puebla. Te subes, tocas un botón 
 
 ![Cuatro pantallas de la app: con un camión en camino, compartiendo desde arriba, la pestaña de líneas y el modo oscuro](docs/pantallas.png)
 
-Funciona con las 4 líneas, en los dos sentidos y con transbordos, incluido el servicio Valsequillo-Alpha de la Línea 3. No es una app oficial del RUTA.
+Funciona con las 4 líneas, en los dos sentidos y con transbordos, incluido el servicio a Alpha de la Línea 3, que desde el 30 de diciembre de 2026 es un ciclo entre Alpha y 16 de Septiembre. No es una app oficial del RUTA.
 
 ## Descárgala
 Por ahora solo hay para Android (7 en adelante, 64 bits).
@@ -36,9 +36,9 @@ Casa, Trabajo y tu última ruta se quedan en tu celular. Tampoco se van en el re
 Para que no digas que no te avisamos:
 
 - **Conexión:** como cualquier servicio en internet, Supabase (donde vive el servidor) registra las conexiones con su dirección IP. En el plan que usamos, esos registros duran [un día](https://supabase.com/pricing).
-- **Abuso:** para que nadie llene la app de camiones inventados, al empezar un viaje guardamos una huella de tu conexión. No es tu IP ni está ligada a tu viaje, y se borra pasados 10 minutos, cuando alguien empieza otro.
+- **Abuso:** para que nadie llene la app de camiones inventados, al empezar un viaje guardamos una huella de tu conexión. No es tu IP ni está ligada a tu viaje, y se borra sola unos 15 minutos después.
 - **Si vas solo compartiendo:** quien ya sepa que vas en ese camión puede ver por dónde va. Si eso te preocupa, no compartas ese viaje; la app te sirve igual para ver los demás.
-- **Reportes desde la parada:** guardamos la parada, qué reportaste y la hora, con un número al azar distinto para cada reporte. Tu celular revisa que estés cerca, pero no manda tu ubicación. También guardamos la misma huella de tu conexión, para frenar abusos. Dejan de verse en 2 horas o menos, y se borran pasadas 3, cuando alguien más reporta.
+- **Reportes desde la parada:** guardamos la parada, qué reportaste y la hora, con un número al azar distinto para cada reporte. Tu celular revisa que estés cerca, pero no manda tu ubicación. También guardamos la misma huella de tu conexión, para frenar abusos. Dejan de verse en 2 horas o menos, y se borran solos pasadas 3.
 - **Versiones:** al abrir la app, le pregunta a nuestro servidor cuál es la última. No manda la tuya ni nada de tu celular.
 - **Paradas:** cuando no viene ningún camión, la app le pregunta al servidor hace cuánto pasó uno por tu parada. Esa consulta no se guarda en nuestra base.
 

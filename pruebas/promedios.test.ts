@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
-import { SENTIDOS } from '../src/red';
+import { TODOS } from '../src/red';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const sql = readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8');
 
@@ -37,7 +37,7 @@ test('promedios: el siguiente camión cuenta, la gente del mismo no', async () =
 });
 
 test('promedios: subidas y bajadas por estación, sin contar inventos ni huecos', async () => {
-  const { db, q, comparte, pasan, maneja } = await abrir(), e = SENTIDOS[0].estaciones;
+  const { db, q, comparte, pasan, maneja } = await abrir(), e = TODOS[0].estaciones;
   await maneja([1], e[2].metros + 50, e[4].metros - 50); await db.query('select public.bajar($1)', [id(1)]); await db.query('select public.bajar($1)', [id(1)]);
   const c = await q('select n.nombre, subidas, bajadas from privado.conteos c join privado.estaciones n using (linea, sentido, estacion) order by n.metros');
   assert.deepEqual(c.map((x) => [x.nombre, x.subidas, x.bajadas]), [[e[2].nombre, 1, 0], [e[4].nombre, 0, 1]]);
@@ -58,5 +58,5 @@ test('tiempos: solo con 3 pasadas o más, y prefiere las de esta hora', async ()
 
 test('el servidor tiene las mismas estaciones que la app', async () => {
   const { q } = await abrir(), f = await q('select linea, sentido, nombre, metros from privado.estaciones order by linea, sentido, estacion');
-  assert.deepEqual(f.map((x) => [x.linea, x.sentido, x.nombre, x.metros]), SENTIDOS.flatMap((s) => s.estaciones.map((e) => [s.linea, s.sentido, e.nombre, Math.round(e.metros)])));
+  assert.deepEqual(f.map((x) => [x.linea, x.sentido, x.nombre, x.metros]), TODOS.flatMap((s) => s.estaciones.map((e) => [s.linea, s.sentido, e.nombre, Math.round(e.metros)])));
 });
