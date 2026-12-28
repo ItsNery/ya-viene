@@ -93,10 +93,12 @@ export const paradaCercana = (p: Punto) => PARADAS.map((q) => ({ q, d: hastaPara
 export type Tramo = { linea: number; sentido: 0 | 1; sube: Estacion; baja: Estacion };
 const CAMINAR = 300; // metros máximos entre paradas para cambiar de línea o de Diagonal
 const nodos = SENTIDOS.flatMap((s) => s.estaciones.map((e, k) => ({ s, e, k })));
+// En Camacho los andenes A y B son dos estaciones, con la avenida en medio. Del ciclo hacia Valsequillo se cambia en 16 de Septiembre, que es una sola.
+const cruza = (n: (typeof nodos)[number], m: (typeof nodos)[number]) => n.s.linea === 6 && m.s.linea === 3 && m.s.sentido === 1 && n.e.nombre === 'C.C. Camacho Espíritu';
 const vecinos = nodos.map((n, i) => {
   const v: { j: number; costo: number }[] = [];
   if (n.k + 1 < n.s.estaciones.length) v.push({ j: i + 1, costo: n.s.estaciones[n.k + 1].metros - n.e.metros });
-  nodos.forEach((m, j) => { const d = m.s === n.s ? Infinity : distancia(pt(n.e), pt(m.e)); if (d <= CAMINAR) v.push({ j, costo: 3000 + 4 * d }); });
+  nodos.forEach((m, j) => { const d = m.s === n.s || cruza(n, m) ? Infinity : distancia(pt(n.e), pt(m.e)); if (d <= CAMINAR) v.push({ j, costo: 3000 + 4 * d }); });
   return v;
 });
 

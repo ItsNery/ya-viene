@@ -14,7 +14,9 @@ test('ciclo: desde el 30 de diciembre reemplaza al Valsequillo-Alpha, con las mi
 });
 test('ciclo: transbordos', () => {
   assert.deepEqual(dice('3|Las Torres', '3|Alpha'), ['3/0 Las Torres>16 de Septiembre', '6/1 16 de Septiembre>Alpha']);
-  assert.deepEqual(dice('3|Alpha', '3|Las Torres'), ['6/0 Alpha>C.C. Camacho Espíritu', '3/1 C.C. Camacho Espíritu>Las Torres']);
+  assert.deepEqual(dice('3|Alpha', '3|Las Torres'), ['6/0 Alpha>16 de Septiembre', '3/1 16 de Septiembre>Las Torres'], 'sin cruzar la avenida en Camacho');
+  assert.deepEqual(dice('3|C.C. Camacho Espíritu', '3|Las Torres'), ['3/1 C.C. Camacho Espíritu>Las Torres']); assert.deepEqual(dice('3|Alpha', '3|C.C. Camacho Espíritu'), ['6/0 Alpha>C.C. Camacho Espíritu']);
+  for (const a of PARADAS) for (const b of PARADAS) if (a !== b) planear(a, b)?.forEach((t, i, l) => assert.ok(!(i && l[i - 1].linea === 6 && l[i - 1].baja.nombre.includes('Camacho') && t.sentido === 1), a.id + b.id));
   assert.deepEqual(dice('3|Analco', '3|Alpha'), ['3/1 Analco>16 de Septiembre', '6/1 16 de Septiembre>Alpha']);
   assert.equal(r('2|Olivos', '3|Analco').map((t) => t.linea).join(), '2,6,3');
   const c = r('3|C.C. Camacho Espíritu', '3|16 de Septiembre')[0]; assert.deepEqual(sirven(c).map((x) => x.s.linea), [3, 6]); assert.equal(rumbo(c), 'CAPU o 16 de Septiembre');
