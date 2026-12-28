@@ -16,7 +16,7 @@ FIJOS = {'Villas Periérico': 'Villas Periférico', 'Heroes': 'Héroes', 'Finsa'
          'Atlixcayotl': 'Atlixcáyotl', 'Tunel 5 de mayo': 'Túnel 5 de Mayo', 'Sanctorum': 'Sanctórum', 'Diagonal Ote.': 'Diagonal Oriente', 'Diagonal Pte.': 'Diagonal Poniente'}
 # El KMZ pone todas las estaciones en los dos sentidos, pero en estas el camión solo para en uno (visto en la calle).
 NO_PARA = {(2, 'Margaritas'): {'Diagonal Oriente', 'IMSS'}, (2, 'Diagonal'): {'Zaragoza'}, (4, 'Valsequillo'): {'Explanada'},
-           # Por confirmar: el mapa oficial del ciclo solo marca el andén 12a de Camacho, que es el que va hacia 16 de Septiembre.
+           # En Camacho el ciclo solo para hacia 16 de Septiembre, donde todos bajan (lo confirmó RUTA en Facebook, diciembre de 2026).
            (6, 'Alpha'): {'C.C. Camacho Espíritu'}}
 t = lambda e: e.tag.split('}')[-1]
 K = 111320; C = math.cos(math.radians(19.05))

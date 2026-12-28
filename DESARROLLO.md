@@ -87,7 +87,7 @@ from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 
 ## Servicio a Alpha
 
-El 30 de diciembre de 2026 el Valsequillo-Alpha (línea 5 en los datos) se vuelve un ciclo entre Alpha y 16 de Septiembre (línea 6). La app cambia sola ese día: `CICLO` en `src/red.ts`. Van con números distintos para no mezclar sus tiempos. El trazo del ciclo es el mapa oficial, en `datos-fuente/`. Ese mapa solo marca el andén 12a de Camacho, así que la app supone que hacia Alpha no para ahí; si resulta que sí, se quita de `NO_PARA` en `scripts/lineas.py` y se agrega en `privado.estaciones`. En un servidor en uso: `servidor/cambios/007-ciclo-alpha.sql`.
+El 30 de diciembre de 2026 el Valsequillo-Alpha (línea 5 en los datos) se vuelve un ciclo entre Alpha y 16 de Septiembre (línea 6). La app cambia sola ese día: `CICLO` en `src/red.ts`. Van con números distintos para no mezclar sus tiempos. El trazo del ciclo es el mapa oficial, en `datos-fuente/`. En Camacho solo para cuando va hacia 16 de Septiembre, y ahí todos bajan; para ir a Alpha se sube en 16 de Septiembre. Lo confirmó RUTA en Facebook en diciembre de 2026. Está en `NO_PARA`, en `scripts/lineas.py`. En un servidor en uso: `servidor/cambios/007-ciclo-alpha.sql`.
 
 Lo que sigue es del servicio anterior y se puede quitar cuando ya nadie use una versión vieja.
 
