@@ -126,3 +126,12 @@ test('servidor: alimentadoras, sin que las versiones anteriores las reciban', as
   const guardado = (await db.query<any>('select a.linea, a.sentido, a.largo, (select json_agg(e.metros order by e.estacion) from privado.estaciones e where e.linea = a.linea and e.sentido = a.sentido) m from privado.alimentadoras a order by 1, 2')).rows;
   assert.deepEqual(guardado, RUTAS.flatMap((x) => x.sentidos).map((s) => ({ linea: s.linea, sentido: s.sentido, largo: Math.floor(s.acum.at(-1)!), m: s.estaciones.map((e) => e.metros) })).sort((a, b) => a.linea - b.linea || a.sentido - b.sentido));
 });
+
+test('la fecha del ciclo: sin poner es null, y se puede poner y quitar', async () => {
+  const { db, dueno } = await abrir(), dice = async () => (await db.query<{ x: unknown }>('select public.ciclo_app() as x')).rows[0].x;
+  assert.equal(await dice(), null);
+  await dueno("update privado.version set ciclo_desde = '2027-01-15 00:00 America/Mexico_City'");
+  assert.equal(Number(await dice()), Date.UTC(2027, 0, 15, 6));
+  await dueno('update privado.version set ciclo_desde = null'); assert.equal(await dice(), null);
+  await assert.rejects(db.query("update privado.version set numero = '9.9.9'"));
+});

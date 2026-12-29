@@ -1,10 +1,11 @@
-// Una vez al día, con la app cerrada, pregunta si hay versión nueva o cambio en el servicio y lo dice con una notificación del propio teléfono.
+// Una vez al día, con la app cerrada, pregunta si hay versión nueva o cambio en el servicio, y lo dice con una notificación del propio teléfono.
 // No pasa por ningún servidor de notificaciones. Tras reiniciar el teléfono vuelve a correr al abrir la app.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { avisarNovedad, canalNovedades, puedeAvisar } from './avisos';
+import { guardarCiclo } from './fecha';
 import * as servidor from './servidor';
 import * as version from './version';
 
@@ -14,6 +15,7 @@ export const visto = (que: 'version' | 'aviso', v: string) => AsyncStorage.setIt
 const yaVisto = async (que: 'version' | 'aviso', v: string) => (await AsyncStorage.getItem(`visto-${que}`)) === v;
 
 export async function revisar() {
+  await servidor.ciclo().then(guardarCiclo).catch(() => {});
   if (!(await puedeAvisar())) return;
   const [v, a] = await Promise.all([version.buscar(), servidor.aviso()]);
   // Se apunta antes de avisar: mejor perder uno que repetirlo a diario.

@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { enEstacion } from './alimentadoras';
 import { porDonde } from './linea';
 import { MapaLinea } from './MapaLinea';
-import { CICLO, HORARIO, numero, parada, sentido } from './red';
+import { CICLO, cicloDesde, fecha, HORARIO, numero, parada, sentido } from './red';
 import type { EnVivo } from './enMapa';
 import { abreEn, Catalogo, Fila, type Abierta } from './Rutas';
 import { cuantos, dice, icono, type Reporte } from './tiposReporte';
@@ -36,7 +36,7 @@ export function Lineas({ vista, ver, abrir, vivo, conectado, reportes }: { vista
           {van.map((c) => <Paso key={c.id} icono="camion" t={`Hacia ${sentido(c.linea, c.sentido).hacia}`} sub={`${porDonde(c.metros, sentido(c.linea, c.sentido).estaciones)}.${c.personas > 1 ? ` ${c.personas} comparten.` : ''}`}><Etiquetas c={c} /></Paso>)}</View>}
         {dicen.length > 0 && <View style={{ marginBottom: 8 }}><Text style={s.h2}>Reportes de la gente</Text>
           {dicen.map((r) => <Paso key={`${r.linea}|${r.sentido}|${r.estacion}|${r.tipo}`} icono={icono(r.tipo)} t={dice(r.tipo)} sub={`${r.tipo === 'trafico' ? 'Cerca de' : 'En'} ${r.estacion}, hacia ${sentido(r.linea, r.sentido).hacia}. ${cuantos(r)}.`} />)}</View>}
-        {linea === 3 && !CICLO && <Text style={[s.txt, { marginBottom: 14 }]}>RUTA pospuso el cambio del 30 de diciembre: el servicio a Alpha sigue saliendo de Valsequillo hasta nuevo aviso.</Text>}
+        {linea === 3 && !CICLO && cicloDesde() < Infinity && <Text style={[s.txt, { marginBottom: 14 }]}>Desde el {fecha(cicloDesde())}, el servicio a Alpha saldrá de 16 de Septiembre y ya no de Valsequillo.</Text>}
         <MapaLinea linea={linea} lista={lista} alEstacion={(e) => ver({ linea: ALIM, estacion: e })} /></>}
       </View>
     </ScrollView><Franja linea={linea} /></View>
