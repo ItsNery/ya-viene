@@ -1,5 +1,6 @@
 // Cómo se ve el mapa: calles, líneas y estaciones. Todo viene dentro de la app, no se pide nada a internet.
 import type { StyleSpecification } from '@maplibre/maplibre-react-native';
+import type { Ruta } from './alimentadoras';
 import { distancia, type Punto } from './linea';
 import { numero, PARADAS, SENTIDOS } from './red';
 
@@ -33,6 +34,9 @@ export const TODO: Punto[] = SENTIDOS.flatMap((s) => s.traza);
 const punto = (lon: number, lat: number) => ({ type: 'Point' as const, coordinates: [lon, lat] });
 export const LINEAS = { type: 'FeatureCollection' as const, features: SENTIDOS.map((s) => ({ type: 'Feature' as const, properties: { l: numero(s.linea) }, geometry: { type: 'LineString' as const, coordinates: s.traza.map(([lat, lon]) => [lon, lat]) } })) };
 export const ESTACIONES = { type: 'FeatureCollection' as const, features: ANDENES.map((a) => ({ type: 'Feature' as const, properties: { l: a.linea, n: a.nombre, h: a.hacia ? `hacia ${a.hacia}` : '', t: TERMINALES.has(a.id) ? 0 : 1 }, geometry: punto(a.lon, a.lat) })) };
+
+/** Los recorridos de esas alimentadoras, con su clave. */
+export const recorridos = (rutas: Ruta[]) => ({ type: 'FeatureCollection' as const, features: rutas.flatMap((r) => r.sentidos.map((s) => ({ type: 'Feature' as const, properties: { n: r.clave }, geometry: { type: 'LineString' as const, coordinates: s.traza.map(([lat, lon]) => [lon, lat]) } }))) });
 
 type Colores = { fondo: string; tinta: string; suave: string; linea: (n: number) => string };
 const de = (z: number, a: number, b: number) => ['interpolate', ['exponential', 1.6], ['zoom'], z, a, 18, b] as any; // ancho según el acercamiento

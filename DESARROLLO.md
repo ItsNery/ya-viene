@@ -38,7 +38,7 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `src/novedades.ts`: la revisión diaria con la app cerrada. `src/Corrige.tsx`: lo que la gente marca mal en una ruta.
 - `src/alimentadoras.json`: sale de `datos-fuente/alimentadoras.json` con `python3 scripts/alimentadoras.py`. Si cambian las paradas o el largo de una ruta, el servidor también tiene que saberlo: `--sql` da la lista.
 - `src/enMapa.ts`: qué se tocó en el mapa y qué se dice de esa estación, sin React Native; `src/Ficha.tsx`, lo que sale abajo al tocar.
-- `src/Mapa.tsx`: la pestaña del mapa y el recorrido de cada alimentadora sobre las calles, con MapLibre; `src/mapaEstilo.ts`, cómo se ve. Las calles son mosaicos de `assets/mapa/calles` y los genera `scripts/calles.py`; las letras, `scripts/letras.js`. `plugins/mapa.js` los copia a la app al generar `android/`. Van sueltos y sin comprimir porque MapLibre en Android no puede leer por partes un PMTiles que venga dentro de la app.
+- `src/Mapa.tsx`: la pestaña del mapa y el recorrido de cada alimentadora sobre las calles, con MapLibre; `src/mapaEstilo.ts`, cómo se ve. Las calles son mosaicos de `assets/mapa/calles` y los genera `scripts/calles.py`; las letras, `scripts/letras.js`. `plugins/mapa.js` los copia a la app al generar `android/`. Van sueltos y sin comprimir porque MapLibre en Android no puede leer por partes un PMTiles que venga dentro de la app. Al tocar una estación se dibujan las alimentadoras que salen de ahí; el botón las prende todas, tenues y debajo de las líneas, y empieza apagado cada vez que se abre la app.
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
 
 ## Qué guarda el servidor

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { RUTAS } from '../src/alimentadoras';
+import { enEstacion, RUTAS } from '../src/alimentadoras';
 import { junto, salen, tocado } from '../src/enMapa';
 import { distancia, puntoEn, type Camion } from '../src/linea';
-import { ANDENES, CAJA, centroPara, enCaja, encuadre, estilo, red } from '../src/mapaEstilo';
+import { ANDENES, CAJA, centroPara, enCaja, encuadre, estilo, recorridos, red } from '../src/mapaEstilo';
 import { PARADAS, SENTIDOS } from '../src/red';
 import { enParada, type Reporte } from '../src/tiposReporte';
 
@@ -82,4 +82,10 @@ test('una estación dice sus reportes y hacia dónde, lo más urgente primero', 
   assert.equal(x[0].hacia, s.hacia);
   const tres = SENTIDOS.find((y) => y.linea === 3 && y.hacia === 'CAPU')!, val = PARADAS.find((y) => y.id === `3|${tres.estaciones[1].nombre}`)!;
   assert.ok(enParada([r(3, tres.sentido, val.nombre, 'acaba')], val)[0].hacia.includes('CAPU'));
+});
+test('las alimentadoras se dibujan completas y con su clave', () => {
+  const x = recorridos(RUTAS); assert.equal(x.features.length, RUTAS.reduce((n, r) => n + r.sentidos.length, 0));
+  assert.ok(x.features.every((f) => f.properties.n && f.geometry.coordinates.length > 1 && f.geometry.coordinates.every(([lon, lat]) => enCaja([lat, lon]))));
+  assert.deepEqual([...new Set(recorridos(enEstacion('1|Juárez-Serdán')).features.map((f) => f.properties.n))], ['A6', 'A6A', 'A9']);
+  assert.deepEqual(recorridos([]).features, []);
 });

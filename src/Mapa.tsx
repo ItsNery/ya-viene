@@ -2,20 +2,20 @@ import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/map
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { BackHandler, Linking, Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alimentadora, nombreRuta, type Ruta } from './alimentadoras';
+import { alimentadora, enEstacion, nombreRuta, RUTAS, type Ruta } from './alimentadoras';
 import { dondeVa, tocado, type EnVivo } from './enMapa';
 import { FichaCamion, FichaEstacion } from './Ficha';
 import { Icono } from './Icono';
 import { puntoEn, type Camion, type Punto } from './linea';
-import { ANDENES, CAJA, centroPara, enCaja, encuadre, ESTACIONES, estilo, LINEAS, red, TODO, type Anden } from './mapaEstilo';
+import { ANDENES, CAJA, centroPara, enCaja, encuadre, ESTACIONES, estilo, LINEAS, recorridos, red, TODO, type Anden } from './mapaEstilo';
 import { numero, parada, type Parada } from './red';
 import type { Reporte } from './tiposReporte';
-import { AMARILLO, COLOR, Franja, Text, TINTA, Toca, useTema } from './ui';
+import { ALIM, AMARILLO, COLOR, Franja, Text, TINTA, Toca, useTema } from './ui';
 import { seguir, ubicar } from './viaje';
 
 // El mapa se quita al cambiar de pestaña, para no gastar batería. Aquí se acuerda de dónde lo dejaste.
 type Vista = { center: [number, number]; zoom: number };
-let quedo: Vista | null = null;
+let quedo: Vista | null = null, conTodas = false;
 const lonLat = ([lat, lon]: Punto): [number, number] => [lon, lat];
 
 /** Las líneas van abajo de los nombres de las calles; las estaciones, arriba de todo. */
@@ -106,6 +106,18 @@ export function MapaRuta(x: DeRuta) {
   );
 }
 
+/** Las alimentadoras, abajo de las líneas: en `tenue` son todas y no compiten; si no, son las de la estación que tocaste. */
+function Alimentadoras({ rutas, tenue }: { rutas: Ruta[]; tenue: boolean }) {
+  const { c, oscuro } = useTema(), datos = useMemo(() => recorridos(rutas), [rutas]), color = c.linea(ALIM);
+  return (
+    <GeoJSONSource id="alimentadoras" data={datos}>
+      <Layer id="alimentadora" type="line" beforeId="linea-borde" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color, 'line-width': tenue ? ['interpolate', ['linear'], ['zoom'], 11, 1.5, 15, 3] as any : 4, 'line-opacity': tenue ? 0.5 : 1 }} />
+      <Layer id="alimentadora-clave" type="symbol" beforeId="estacion" minzoom={12} layout={{ 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['get', 'n'] as any, 'text-font': ['FigtreeFuerte'], 'text-size': 13, 'text-padding': 8 }}
+        paint={{ 'text-color': color, 'text-halo-color': oscuro ? '#0c1433' : '#e7ebf5', 'text-halo-width': 2.5 }} />
+    </GeoJSONSource>
+  );
+}
+
 type Elegido = { anden: Anden } | { camion: string };
 /** Las líneas sobre las calles, con los camiones que alguien comparte. Se toca una estación o un camión para saber más. `ir` no viene si vas a medio viaje. */
 export function Mapa({ vivo, reportes, ir, alimentadoras }: { vivo: EnVivo; reportes: Reporte[]; ir?: (k: 'de' | 'a', p: Parada) => void; alimentadoras: (estacion: string) => void }) {
@@ -130,6 +142,7 @@ export function Mapa({ vivo, reportes, ir, alimentadoras }: { vivo: EnVivo; repo
     if (t && 'anden' in t) elige(t.anden); else { setElegido(t); if (v) muestra(dondeVa(v)); }
   };
   const van = useMemo(() => ({ type: 'FeatureCollection' as const, features: lista.map((v) => cosa(dondeVa(v), { color: COLOR[numero(v.linea)], l: numero(v.linea), yo: v.id === bus?.id ? 1 : 0 })) }), [vivo.lista, conectado, bus?.id]);
+  const [todas, setTodas] = useState(conTodas), salen = useMemo(() => (anden ? enEstacion(anden.id) : todas && !bus ? RUTAS : []), [anden, todas, !bus]);
   const tenue = (foco === null ? 1 : ['case', ['==', ['get', 'l'], foco], 1, 0.4]) as any; // los de otras líneas también se apagan
   const marca = useMemo(() => ({ type: 'FeatureCollection' as const, features: anden ? [cosa([anden.lat, anden.lon])] : [] }), [anden]);
   const aqui = async () => {
@@ -145,6 +158,7 @@ export function Mapa({ vivo, reportes, ir, alimentadoras }: { vivo: EnVivo; repo
   return (
     <View style={{ flex: 1, backgroundColor: c.fondo }}>
       <Calles inicio={inicio} camara={camara} etiqueta="Mapa de las líneas y sus estaciones" toco={toco} foco={foco} listo={() => setListo(true)} movio={(v, tu) => { quedo = v; if (tu) nuevo.current = false; }}>
+        <Alimentadoras rutas={salen} tenue={!anden} />
         <GeoJSONSource id="elegida" data={marca}><Layer id="elegida-punto" type="circle" beforeId="estacion-nombre" paint={{ 'circle-radius': 11, 'circle-color': AMARILLO, 'circle-stroke-color': TINTA, 'circle-stroke-width': 3 }} /></GeoJSONSource>
         {suya && <Recorrido r={suya} sentido={bus.sentido} sube={-1} baja={-1} lista={[]} />}
         <GeoJSONSource id="camiones" data={van}>
@@ -160,8 +174,13 @@ export function Mapa({ vivo, reportes, ir, alimentadoras }: { vivo: EnVivo; repo
       <View pointerEvents="none" style={{ position: 'absolute', left: 12, top: arriba + 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.fondo, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, elevation: 3 }}>
         <Icono n="senal" lado={16} color={c.tinta} /><Text style={[s.datoT, { color: c.tinta }]}>{!conectado ? 'Sin conexión para ver camiones' : !lista.length ? 'Nadie comparte ahora' : lista.length === 1 ? '1 camión compartido' : `${lista.length} camiones compartidos`}</Text></View>
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 30, alignItems: 'flex-end', gap: 10 }}>
+        <View pointerEvents="box-none" style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: abierta ? 'flex-end' : 'space-between' }}>
+        {!abierta && <Pressable accessibilityRole="switch" accessibilityState={{ checked: todas }} accessibilityLabel="Ver las alimentadoras" onPress={() => { conTodas = !todas; setTodas(conTodas); }}
+          style={({ pressed }) => ({ minHeight: 48, borderRadius: 24, elevation: 4, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, backgroundColor: todas ? COLOR[ALIM] : c.fondo, borderWidth: 1, borderColor: todas ? COLOR[ALIM] : c.raya, opacity: pressed ? 0.7 : 1 })}>
+          <Icono n="camion" lado={20} color={todas ? '#fff' : c.tinta} /><Text style={{ fontSize: 16, fontWeight: '600', color: todas ? '#fff' : c.tinta }}>Alimentadoras</Text></Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Ir a donde estoy" disabled={ocupado} onPress={aqui}
           style={({ pressed }) => ({ width: 56, height: 56, borderRadius: 28, elevation: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: c.tinta, opacity: pressed || ocupado ? 0.7 : 1 })}><Icono n="centrar" lado={26} color={c.fondo} /></Pressable>
+        </View>
         {!!nota && <Text accessibilityLiveRegion="polite" style={[s.aviso, { alignSelf: 'stretch' }]}>{nota}</Text>}
         {anden && <FichaEstacion p={parada(anden.id)!} {...{ vivo, reportes, ir, alimentadoras }} cerrar={() => setElegido(null)} ver={(p) => elige(ANDENES.find((a) => a.id === p.id)!)} />}
         {bus && <FichaCamion v={bus} cerrar={() => setElegido(null)} />}
