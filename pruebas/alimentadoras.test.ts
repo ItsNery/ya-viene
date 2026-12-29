@@ -47,6 +47,7 @@ test('propone el lado de la calle donde estás', () => {
   const r = ruta('A28');
   for (const s of r.sentidos) { const e = s.estaciones[5]; const x = propone(r, [e.lat, e.lon]); assert.equal(distancia([e.lat, e.lon], [r.sentidos[x.sentido].estaciones[x.sube].lat, r.sentidos[x.sentido].estaciones[x.sube].lon]) < 25, true); }
   assert.deepEqual(propone(r, null), { sentido: 0, sube: 0 });
+  assert.deepEqual(propone(ruta('A301'), [19.4326, -99.1332]), { sentido: 0, sube: 0 }, 'desde otra ciudad no adivina');
   assert.equal(cercaDe([19.4, -99.1]).length, 0);
 });
 
@@ -74,4 +75,11 @@ test('nombres y tiempos', () => {
   assert.equal(nombre(ruta('A30').id), 'A30'); assert.equal(nombre(ruta('I2A').id), 'Integradora 2A'); assert.equal(nombre(6), 'Línea 3');
   assert.equal(rango(30), 'Ya llega'); assert.equal(rango(600), '8 a 14 min'); assert.equal(rango(65), '1 a 2 min');
   assert.ok(PARADAS.every((p) => p.linea <= 4));
+});
+
+test('en las terminales propone el que sale, no el que llega', () => {
+  for (const r of RUTAS) if (r.sentidos.length > 1) for (const s of r.sentidos) {
+    const e = s.estaciones.at(-1)!, x = propone(r, [e.lat, e.lon]), o = r.sentidos[1 - s.sentido], ini = o.estaciones[0];
+    if (distancia([e.lat, e.lon], [ini.lat, ini.lon]) < 300) assert.ok(x.sube === 0 || r.sentidos[x.sentido].estaciones.length - 1 - x.sube > 3, `${r.clave} en ${e.nombre}`);
+  }
 });
