@@ -27,11 +27,7 @@ export const quitarAviso = () => Notifications.dismissNotificationAsync('bajada'
 
 const NOVEDADES = 'novedades';
 export const puedeAvisar = async () => Platform.OS !== 'web' && (await Notifications.getPermissionsAsync()).granted;
-const canalNovedades = () => (Platform.OS === 'android' ? Notifications.setNotificationChannelAsync(NOVEDADES, { name: 'Versiones nuevas y cambios de servicio', importance: Notifications.AndroidImportance.DEFAULT }) : null);
-export async function pedirNovedades(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-  try { await canalNovedades(); return (await Notifications.requestPermissionsAsync()).granted; } catch { return false; }
-}
+export const canalNovedades = async () => (Platform.OS === 'android' ? Notifications.setNotificationChannelAsync(NOVEDADES, { name: 'Versiones nuevas y cambios de servicio', importance: Notifications.AndroidImportance.DEFAULT }) : null);
 export async function avisarNovedad(id: string, title: string, body: string) {
   await canalNovedades();
   await Notifications.scheduleNotificationAsync({ identifier: id, content: { title, body, color: '#1c3fc4' }, trigger: Platform.OS === 'android' ? { channelId: NOVEDADES } : null });

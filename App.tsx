@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { reloadAppAsync } from 'expo';
-import { AppState, Pressable, ScrollView, Switch, View } from 'react-native';
+import { AppState, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Conectar } from './src/Conectar';
 import { Elegir } from './src/Elegir';
@@ -33,7 +33,7 @@ const TITULO = { de: '¿Dónde estás?', a: '¿A dónde vas?', casa: '¿Qué par
 const redondo = (m: number) => Math.max(10, Math.round(m / 10) * 10);
 const FIN = { llegaste: 'Llegaste', saliste: 'Te alejaste de la ruta', bajaste: 'Te bajaste' };
 
-function Viaje({ aviso, cerrarAviso, avisa, avisar, reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues, mias, abrir }: { aviso: servidor.Aviso | null; cerrarAviso: () => void; avisa: boolean | null; avisar: (si: boolean) => Promise<boolean>; mias: Abierta[]; abrir: (x: Abierta) => void; reportes: Reporte[]; dondeSube: (t: Tramo | null) => void; nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
+function Viaje({ aviso, cerrarAviso, reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues, mias, abrir }: { aviso: servidor.Aviso | null; cerrarAviso: () => void; mias: Abierta[]; abrir: (x: Abierta) => void; reportes: Reporte[]; dondeSube: (t: Tramo | null) => void; nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
   const { s, c } = useTema(), arriba = useSafeAreaInsets().top;
   const [de, setDe] = useState<Parada>(parada('1|18 Poniente')!), [a, setA] = useState<Parada>(parada('1|Universidad Tecnológica')!);
   const [elige, setElige] = useState<null | 'de' | 'a' | Lugar>(null), [dudas, setDudas] = useState<Candidata[]>([]);
@@ -210,9 +210,6 @@ function Viaje({ aviso, cerrarAviso, avisa, avisar, reportes, dondeSube, lista, 
           {!v && <Pill icono="lista" linea={linea} t={mapa === 'no' ? `Ver ${varias}` : 'Ocultar'} onPress={() => setMapa(mapa === 'no' ? 'tramo' : 'no')} />}
           {!ali && recorta && (v || mapa !== 'no') && <Pill icono={mapa === 'linea' ? 'viaje' : 'mapa'} linea={linea} t={mapa === 'linea' ? 'Solo tu tramo' : `Línea completa${enTotal ? `, ${enTotal === 1 ? '1 camión' : `${enTotal} camiones`}` : ''}`} onPress={() => setMapa(mapa === 'linea' ? 'tramo' : 'linea')} />}
         </View></>}
-        {!v && avisa !== null && <View style={[s.corte, { marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
-          <Icono n="campana" color={c.suave} /><View style={{ flex: 1 }}><Text style={s.pasoT}>Avisos</Text><Text style={s.suave}>Solo versiones nuevas y cambios en el servicio.</Text></View>
-          <Switch accessibilityLabel="Avisos de versiones nuevas y cambios en el servicio" value={avisa} thumbColor="#fff" trackColor={{ true: COLOR[1], false: c.suave }} onValueChange={(si) => { avisar(si).then((puede) => { if (!puede) setError('El teléfono no dio permiso de notificaciones. Se cambia en los ajustes de la app.'); }).catch(() => {}); }} /></View>}
         <Text style={[s.suave, { marginTop: 12 }]}>App no oficial, en pruebas. Los tiempos son estimados.</Text>
       </View>
       {elige && <Elegir titulo={TITULO[elige]} gps={elige !== 'a'} lugares={elige === 'casa' || elige === 'trabajo' ? undefined : LUGARES.map(([k, n]) => ({ icono: k, t: n, parada: lugares[k] ? lugar(lugares[k]!) ?? undefined : undefined, cambiar: () => setElige(k) }))} cerrar={() => setElige(null)} listo={elegida} />}
@@ -250,8 +247,8 @@ function Principal() {
   const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<Tab>('viaje');
   const [vista, ver] = useState<Vista>({ linea: 1 }), [abierta, setAbierta] = useState<(Abierta & { desde: Tab }) | null>(null), [mias, setMias] = useState<Abierta[]>([]);
   useEffect(() => { AsyncStorage.getItem('alimentadoras').then((x) => { if (x) setMias(deGuardadas(JSON.parse(x))); }).catch(() => {}); }, []);
-  const [aviso, setAviso] = useState<servidor.Aviso | null>(null), [avisa, setAvisa] = useState<boolean | null>(null);
-  useEffect(() => { novedades.encendidas().then(setAvisa).catch(() => {}); }, []);
+  const [aviso, setAviso] = useState<servidor.Aviso | null>(null);
+  useEffect(() => { novedades.encender().catch(() => {}); }, []);
   const abrir = useCallback((x: Abierta) => { setAbierta((y) => ({ ...x, desde: y?.desde ?? tab })); setTab('lineas'); }, [tab]), cerrar = useCallback(() => { if (abierta) setTab(abierta.desde); setAbierta(null); }, [abierta]);
   const guardar = () => { if (!abierta) return; const { desde, ...x } = abierta, l = mias.some((y) => misma(y, x)) ? mias.filter((y) => !misma(y, x)) : [...mias, x]; setMias(l); AsyncStorage.setItem('alimentadoras', JSON.stringify(paraGuardar(l))); };
   const [lista, setLista] = useState<Camion[]>([]), [bajado, setBajado] = useState(0), [ahora, setAhora] = useState(Date.now()), [viaje, setViaje] = useState<Estado | null>(null);
@@ -279,7 +276,7 @@ function Principal() {
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, dondeSube, mias, abrir, aviso, avisa }} cerrarAviso={() => { if (aviso) novedades.cerrar(aviso); setAviso(null); }} avisar={async (si) => { const puede = await novedades.cambiar(si); setAvisa(si && puede); return puede; }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
+        <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, dondeSube, mias, abrir, aviso }} cerrarAviso={() => { if (aviso) novedades.cerrar(aviso); setAviso(null); }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
         {tab === 'mapa' && <Mapa />}
         {tab === 'lineas' && <View style={{ flex: 1 }}>{abierta ? <RutaAbierta key={abierta.id} x={abierta} {...{ vivo, abrir, cerrar, guardar }} ocupada={enViaje} reportes={conectado ? reportes : []} guardada={mias.some((y) => misma(y, abierta))} arranco={async () => { await refrescar(); setAbierta(null); setTab('viaje'); }} />
           : <Lineas {...{ vista, ver, abrir, vivo, conectado }} reportes={conectado ? reportes : []} />}</View>}
