@@ -1,11 +1,14 @@
 import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
-import { Linking, Modal, Pressable, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Linking, Modal, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nombreRuta, type Ruta } from './alimentadoras';
+import { dondeVa, tocado, type EnVivo } from './enMapa';
+import { FichaCamion, FichaEstacion } from './Ficha';
 import { Icono } from './Icono';
 import { puntoEn, type Camion, type Punto } from './linea';
-import { CAJA, enCaja, encuadre, estilo, TODO } from './mapaEstilo';
+import { ANDENES, CAJA, centroPara, enCaja, encuadre, estilo, TODO, type Anden } from './mapaEstilo';
+import { numero, parada, type Parada } from './red';
 import { AMARILLO, COLOR, Franja, Text, TINTA, Toca, useTema } from './ui';
 import { seguir, ubicar } from './viaje';
 
@@ -15,12 +18,12 @@ let quedo: Vista | null = null;
 const lonLat = ([lat, lon]: Punto): [number, number] => [lon, lat];
 
 /** Las calles con las líneas encima. `fijo` no se mueve: es una vista previa. */
-function Calles({ inicio, camara, fijo, etiqueta, listo, movio, children }: { inicio: Vista; camara?: Ref<CameraRef>; fijo?: boolean; etiqueta: string; listo?: () => void; movio?: (v: Vista, tu: boolean) => void; children?: ReactNode }) {
+function Calles({ inicio, camara, fijo, etiqueta, listo, movio, toco, children }: { toco?: (p: Punto) => void; inicio: Vista; camara?: Ref<CameraRef>; fijo?: boolean; etiqueta: string; listo?: () => void; movio?: (v: Vista, tu: boolean) => void; children?: ReactNode }) {
   const { c, oscuro } = useTema(), mapa = useMemo(() => estilo(c, oscuro), [c, oscuro]);
   return (
     <>
       <Map style={{ flex: 1 }} mapStyle={mapa} logo={false} attribution={false} compass={false} touchRotate={false} touchPitch={false} dragPan={!fijo} touchZoom={!fijo} doubleTapZoom={!fijo} doubleTapHoldZoom={!fijo} accessibilityLabel={etiqueta}
-        onDidFinishLoadingMap={listo} onRegionDidChange={({ nativeEvent: e }) => movio?.({ center: e.center as [number, number], zoom: e.zoom }, e.userInteraction)}>
+        onPress={toco && (({ nativeEvent: { lngLat } }) => toco([lngLat[1], lngLat[0]]))} onDidFinishLoadingMap={listo} onRegionDidChange={({ nativeEvent: e }) => movio?.({ center: e.center as [number, number], zoom: e.zoom }, e.userInteraction)}>
         <Camera ref={camara} initialViewState={inicio} minZoom={10} maxZoom={18} maxBounds={CAJA} />
         {children}
       </Map>
@@ -84,8 +87,13 @@ export function MapaRuta(x: DeRuta) {
   );
 }
 
-export function Mapa() {
-  const { s, c } = useTema(), { width, height } = useWindowDimensions(), camara = useRef<CameraRef>(null);
+type Elegido = { anden: Anden } | { camion: string };
+/** Las líneas sobre las calles, con los camiones que alguien comparte. Se toca una estación o un camión para saber más. `ir` no viene si vas a medio viaje. */
+export function Mapa({ vivo, ir, alimentadoras }: { vivo: EnVivo; ir?: (k: 'de' | 'a', p: Parada) => void; alimentadoras: (estacion: string) => void }) {
+  const { s, c } = useTema(), { width, height } = useWindowDimensions(), camara = useRef<CameraRef>(null), arriba = useSafeAreaInsets().top;
+  const conectado = vivo.viejo <= 90, lista = conectado ? vivo.lista : [], [elegido, setElegido] = useState<Elegido | null>(null);
+  // Si el camión se deja de compartir, su ficha se quita sola.
+  const anden = elegido && 'anden' in elegido ? elegido.anden : null, bus = elegido && 'camion' in elegido ? lista.find((v) => v.id === elegido.camion) : undefined, abierta = !!anden || !!bus;
   const [yo, setYo] = useState<Punto | null>(null), [permiso, setPermiso] = useState(0), [nota, setNota] = useState(''), [ocupado, setOcupado] = useState(false), [listo, setListo] = useState(false);
   const inicio = useRef(quedo ?? encuadre(TODO, width, height - 90, 24)).current;
   const acercar = (p: Punto) => camara.current?.easeTo({ center: lonLat(p), zoom: Math.max(15, quedo?.zoom ?? 0), duration: 600 });
@@ -93,6 +101,16 @@ export function Mapa() {
   useEffect(() => seguir(setYo), [permiso]);
   useEffect(() => { if (!yo || !listo || !nuevo.current) return; nuevo.current = false; if (enCaja(yo)) acercar(yo); }, [yo, listo]);
   useEffect(() => { if (!nota) return; const r = setTimeout(() => setNota(''), 5000); return () => clearTimeout(r); }, [nota]);
+  useEffect(() => { if (!abierta) return; const b = BackHandler.addEventListener('hardwareBackPress', () => { setElegido(null); return true; }); return () => b.remove(); }, [abierta]);
+  const muestra = (p: Punto, min = 0) => { const z = Math.max(min, quedo?.zoom ?? inicio.zoom); camara.current?.easeTo({ center: centroPara(p, z, height * 0.14), zoom: z, duration: 400 }); };
+  const elige = (a: Anden) => { setElegido({ anden: a }); muestra([a.lat, a.lon], 14); };
+  const toco = (p: Punto) => {
+    const t = tocado(p, quedo?.zoom ?? inicio.zoom, lista), v = t && 'camion' in t && lista.find((x) => x.id === t.camion);
+    nuevo.current = false; setNota('');
+    if (t && 'anden' in t) elige(t.anden); else { setElegido(t); if (v) muestra(dondeVa(v)); }
+  };
+  const van = useMemo(() => ({ type: 'FeatureCollection' as const, features: lista.map((v) => cosa(dondeVa(v), { color: COLOR[numero(v.linea)], yo: v.id === bus?.id ? 1 : 0 })) }), [vivo.lista, conectado, bus?.id]);
+  const marca = useMemo(() => ({ type: 'FeatureCollection' as const, features: anden ? [cosa([anden.lat, anden.lon])] : [] }), [anden]);
   const aqui = async () => {
     setNota(''); nuevo.current = false;
     let p = yo;
@@ -105,17 +123,26 @@ export function Mapa() {
   };
   return (
     <View style={{ flex: 1, backgroundColor: c.fondo }}>
-      <Calles inicio={inicio} camara={camara} etiqueta="Mapa de las líneas y sus estaciones" listo={() => setListo(true)} movio={(v, tu) => { quedo = v; if (tu) nuevo.current = false; }}>
+      <Calles inicio={inicio} camara={camara} etiqueta="Mapa de las líneas y sus estaciones" toco={toco} listo={() => setListo(true)} movio={(v, tu) => { quedo = v; if (tu) nuevo.current = false; }}>
+        <GeoJSONSource id="elegida" data={marca}><Layer id="elegida-punto" type="circle" beforeId="estacion-nombre" paint={{ 'circle-radius': 11, 'circle-color': AMARILLO, 'circle-stroke-color': TINTA, 'circle-stroke-width': 3 }} /></GeoJSONSource>
+        <GeoJSONSource id="camiones" data={van}>
+          <Layer id="camion" type="circle" paint={{ 'circle-radius': ['case', ['==', ['get', 'yo'], 1], 13, 10], 'circle-color': ['get', 'color'], 'circle-stroke-color': ['case', ['==', ['get', 'yo'], 1], AMARILLO, '#ffffff'], 'circle-stroke-width': 3 }} />
+          <Layer id="camion-centro" type="circle" paint={{ 'circle-radius': 3.5, 'circle-color': '#ffffff' }} />
+        </GeoJSONSource>
         {yo && <GeoJSONSource id="yo" data={{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: lonLat(yo) } }}>
           <Layer id="yo-halo" type="circle" paint={{ 'circle-radius': 20, 'circle-color': AMARILLO, 'circle-opacity': 0.35 }} />
           <Layer id="yo-punto" type="circle" paint={{ 'circle-radius': 8, 'circle-color': AMARILLO, 'circle-stroke-color': TINTA, 'circle-stroke-width': 3 }} />
         </GeoJSONSource>}
       </Calles>
       <Franja linea={1} />
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 30, alignItems: 'flex-end', gap: 10 }}>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 12, top: arriba + 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: c.fondo, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, elevation: 3 }}>
+        <Icono n="senal" lado={16} color={c.tinta} /><Text style={[s.datoT, { color: c.tinta }]}>{!conectado ? 'Sin conexión para ver camiones' : !lista.length ? 'Nadie comparte ahora' : lista.length === 1 ? '1 camión compartido' : `${lista.length} camiones compartidos`}</Text></View>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: 30, alignItems: 'flex-end', gap: 10 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Ir a donde estoy" disabled={ocupado} onPress={aqui}
           style={({ pressed }) => ({ width: 56, height: 56, borderRadius: 28, elevation: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: c.tinta, opacity: pressed || ocupado ? 0.7 : 1 })}><Icono n="centrar" lado={26} color={c.fondo} /></Pressable>
         {!!nota && <Text accessibilityLiveRegion="polite" style={[s.aviso, { alignSelf: 'stretch' }]}>{nota}</Text>}
+        {anden && <FichaEstacion p={parada(anden.id)!} {...{ vivo, ir, alimentadoras }} cerrar={() => setElegido(null)} ver={(p) => elige(ANDENES.find((a) => a.id === p.id)!)} />}
+        {bus && <FichaCamion v={bus} cerrar={() => setElegido(null)} />}
       </View>
     </View>
   );

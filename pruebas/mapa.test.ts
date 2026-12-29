@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { RUTAS } from '../src/alimentadoras';
-import { ANDENES, CAJA, enCaja, encuadre, estilo } from '../src/mapaEstilo';
+import { junto, salen, tocado } from '../src/enMapa';
+import { distancia, puntoEn, type Camion } from '../src/linea';
+import { ANDENES, CAJA, centroPara, enCaja, encuadre, estilo } from '../src/mapaEstilo';
 import { PARADAS, SENTIDOS } from '../src/red';
 
 const e = estilo({ fondo: '#fff', tinta: '#000', suave: '#555', linea: () => '#123456' }, false);
@@ -35,4 +37,33 @@ test('el encuadre deja todo adentro, sin pasarse', () => {
     assert.ok(dx <= W / 2 - 33 && dy <= H / 2 - 33, r.clave);
     assert.ok(zoom === 16 || dx > W / 2 - 35 || dy > H / 2 - 35, `${r.clave} sale chiquita`);
   }
+});
+const vivo = (lista: Camion[], viejo = 0) => ({ lista, viejo, medidos: {} }), camion = (linea: number, sentido: 0 | 1, metros: number): Camion => ({ id: `${linea}${sentido}${metros}`, linea, sentido, metros, hace: 0, personas: 1, velocidad: null, reportes: {} });
+test('al tocar se elige lo que está bajo el dedo', () => {
+  for (const a of ANDENES) { const t = tocado([a.lat, a.lon], 17, []); assert.ok(t && 'anden' in t && distancia([t.anden.lat, t.anden.lon], [a.lat, a.lon]) < 1, a.id); }
+  assert.equal(tocado([19.2, -98.05], 14, []), null);
+  const a = ANDENES.find((x) => x.id === '1|18 Poniente')!, cerca: [number, number] = [a.lat + 0.0009, a.lon]; // a 100 m
+  assert.ok(tocado(cerca, 13, [])); assert.equal(tocado(cerca, 17, []), null);
+  const s = SENTIDOS.find((x) => x.linea === 1 && x.sentido === 0)!, c = camion(1, 0, s.estaciones[5].metros);
+  assert.deepEqual(tocado([s.estaciones[5].lat, s.estaciones[5].lon], 16, [c]), { camion: c.id });
+  const m = (s.estaciones[8].metros + s.estaciones[9].metros) / 2;
+  assert.deepEqual(tocado(puntoEn(s, m), 16, [camion(1, 0, m)]), { camion: camion(1, 0, m).id });
+});
+test('una estación dice hacia dónde salen los camiones y en cuánto llega el primero', () => {
+  for (const p of PARADAS) { const x = salen(p, vivo([])); assert.ok(x.every((y) => y.seg === null) && new Set(x.map((y) => y.hacia)).size === x.length, p.id); }
+  assert.deepEqual(PARADAS.filter((p) => !salen(p, vivo([])).length).map((p) => p.id), ['2|Diagonal Oriente']);
+  const s = SENTIDOS.find((x) => x.linea === 1 && x.sentido === 0)!, p = PARADAS.find((x) => x.id === `1|${s.estaciones[6].nombre}`)!, l = [camion(1, 0, s.estaciones[4].metros), camion(1, 0, s.estaciones[2].metros), camion(1, 0, s.estaciones[9].metros)];
+  const con = salen(p, vivo(l)), ida = con.find((x) => x.hacia === s.hacia)!.seg!;
+  assert.ok(Math.abs(ida - (s.estaciones[6].metros - s.estaciones[4].metros) / (17 / 3.6)) < 1);
+  assert.ok(con.filter((x) => x.hacia !== s.hacia).every((x) => x.seg === null));
+  assert.ok(salen(p, vivo(l, 100)).every((x) => x.seg === null), 'con datos viejos no se promete nada');
+  assert.deepEqual(salen(PARADAS.find((x) => x.id === `1|${s.estaciones.at(-1)!.nombre}`)!, vivo([])).map((x) => x.hacia), [SENTIDOS.find((x) => x.linea === 1 && x.sentido === 1)!.hacia]);
+});
+test('los cambios a pie son a otra línea, una vez cada una y sin pasar de 300 m', () => {
+  for (const p of PARADAS) { const x = junto(p), l = [p.linea, ...x.map((y) => y.p.linea)]; assert.ok(x.every((y) => y.d <= 300) && new Set(l).size === l.length, p.id); }
+  assert.equal(junto(PARADAS.find((p) => p.id === '2|Diagonal Oriente')!)[0].p.id, '1|El Rayito');
+});
+test('la estación elegida queda arriba de su ficha', () => {
+  const y = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2, [lon, lat] = centroPara([19.05, -98.2], 14, 120);
+  assert.equal(lon, -98.2); assert.ok(lat < 19.05 && Math.abs((y(lat) - y(19.05)) * 512 * 2 ** 14 - 120) < 0.01);
 });

@@ -3,8 +3,9 @@ import { BackHandler, FlatList, Modal, Pressable, ScrollView, View } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { abordar, alimentadora, buscar, cercaDe, masCerca, nombreRuta, propone, rango, tambien, type Hallazgo, type Ruta } from './alimentadoras';
 import { Corrige } from './Corrige';
+import { vienen, type EnVivo } from './enMapa';
 import { Escena } from './Escena';
-import { distancia, faltan, indice, llegada, porDonde, segundosEntre, type Camion, type Punto, type Sentido } from './linea';
+import { distancia, faltan, indice, porDonde, segundosEntre, type Camion, type Punto, type Sentido } from './linea';
 import { MapaRuta } from './Mapa';
 import { medidosDe, parada, velBase, type Medidos, type Tramo } from './red';
 import { Reportes } from './Reportes';
@@ -15,7 +16,6 @@ import { subir, ubicar, ubicarCallado } from './viaje';
 
 /** Una ruta con dónde subes y dónde bajas, por su lugar en la lista de paradas. */
 export type Abierta = { id: number; sentido: 0 | 1; sube: number; baja: number };
-export type EnVivo = { lista: Camion[]; viejo: number; medidos: Medidos };
 const sentidoDe = (x: Abierta) => alimentadora(x.id)!.sentidos[x.sentido];
 /** Como un tramo del planeador, para los reportes. */
 export const tramoDe = (x: Abierta): Tramo => ({ linea: x.id, sentido: x.sentido, sube: sentidoDe(x).estaciones[x.sube], baja: sentidoDe(x).estaciones[x.baja] });
@@ -23,13 +23,6 @@ export const abre = (r: Ruta, sentido: 0 | 1, sube: number): Abierta => ({ id: r
 export const abreEn = (r: Ruta, p: Punto | null) => { const x = propone(r, p); return abre(r, x.sentido, x.sube); };
 export const misma = (a: Abierta, b: Abierta) => a.id === b.id && a.sentido === b.sentido && a.sube === b.sube && a.baja === b.baja;
 
-/** Los camiones que todavía no pasan por esa parada, el primero en llegar primero. */
-function vienen(s: Sentido, sube: number, { lista, viejo, medidos }: EnVivo) {
-  const meta = s.estaciones[sube].metros;
-  return (viejo > 90 ? [] : lista.filter((c) => c.linea === s.linea && c.sentido === s.sentido))
-    .map((c) => ({ c, seg: llegada({ ...c, hace: c.hace + viejo }, meta, medidosDe(medidos, s.linea, s.sentido), velBase(s.linea)) }))
-    .filter((x): x is { c: Camion; seg: number } => x.seg !== null).sort((x, y) => x.seg - y.seg);
-}
 const metrosA = (d: number) => `a ${Math.max(1, Math.round(d / 50)) * 50} m`;
 
 /** Un renglón que abre una ruta. `x` trae la parada; sin ella sale la ruta en general. */

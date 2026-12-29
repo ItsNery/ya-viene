@@ -28,7 +28,7 @@ Desde la parada también puedes avisar, con el megáfono de abajo: si acaba de p
 
 **Avisos:** si le diste permiso de notificaciones, tu teléfono pregunta una vez al día si salió una versión nueva o cambió el servicio, y te lo dice. Si no los quieres, apágalos en los ajustes de Android, en las notificaciones de la app: vienen aparte de los de tu parada.
 
-En **Mapa** están las cuatro líneas con sus estaciones sobre las calles de Puebla, y tu punto si diste permiso de ubicación. El recorrido de cada alimentadora también se ve sobre las calles, desde su pantalla. Las calles vienen dentro de la app: funciona sin internet y nadie se entera de qué parte estás viendo.
+En **Mapa** están las cuatro líneas con sus estaciones sobre las calles de Puebla, los camiones que alguien va compartiendo, y tu punto si diste permiso de ubicación. Toca una estación para ver hacia dónde pasan los camiones, a qué se cambia ahí y qué alimentadoras salen, y para ir o salir desde ella. Toca un camión para ver por dónde va. El recorrido de cada alimentadora también se ve sobre las calles, desde su pantalla. Las calles vienen dentro de la app: funciona sin internet y nadie se entera de qué parte estás viendo.
 
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.

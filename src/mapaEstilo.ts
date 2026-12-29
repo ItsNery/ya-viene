@@ -23,6 +23,11 @@ export function encuadre(p: Punto[], w: number, h: number, orilla = 40): { cente
   const k = Math.min((w - 2 * orilla) / Math.max(x1 - x0, 1e-7), (h - 2 * orilla) / Math.max(y1 - y0, 1e-7));
   return { center: [((x0 + x1) / 2) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - y0 - y1))) * 180) / Math.PI], zoom: Math.max(10, Math.min(16, Math.log2(k / 512))) };
 }
+/** El centro que deja un punto `alto` puntos de pantalla arriba del medio, para que no lo tape lo que sale abajo. */
+export function centroPara([lat, lon]: Punto, zoom: number, alto: number): [number, number] {
+  const y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2 + alto / (512 * 2 ** zoom);
+  return [lon, (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI];
+}
 export const TODO: Punto[] = SENTIDOS.flatMap((s) => s.traza);
 
 const punto = (lon: number, lat: number) => ({ type: 'Point' as const, coordinates: [lon, lat] });
