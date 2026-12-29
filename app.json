@@ -28,7 +28,7 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.ACCESS_WIFI_STATE"
       ],
-      "versionCode": 17,
+      "versionCode": 18,
       "allowBackup": false
     },
     "plugins": [

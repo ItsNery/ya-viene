@@ -109,8 +109,8 @@ No entran al planeador de las líneas (`planear` en `src/red.ts`); las combina `
 
 ## Servicio a Alpha
 
-El 30 de diciembre de 2026 el Valsequillo-Alpha (línea 5 en los datos) se vuelve un ciclo entre Alpha y 16 de Septiembre (línea 6). La app cambia sola ese día: `CICLO` en `src/red.ts`. Van con números distintos para no mezclar sus tiempos. El trazo del ciclo es el mapa oficial, en `datos-fuente/`. En Camacho solo para cuando va hacia 16 de Septiembre, y ahí todos bajan; para ir a Alpha se sube en 16 de Septiembre. Lo confirmó RUTA en Facebook en diciembre de 2026. Está en `NO_PARA`, en `scripts/lineas.py`. En un servidor en uso: `servidor/cambios/007-ciclo-alpha.sql`.
+RUTA anunció que el Valsequillo-Alpha (línea 5 en los datos) se volvería un ciclo entre Alpha y 16 de Septiembre (línea 6) el 30 de diciembre de 2026, y un día antes lo pospuso sin fecha. El ciclo está listo pero apagado: al anunciar la fecha se pone en `DESDE`, en `src/red.ts`, y la app cambia sola ese día. Van con números distintos para no mezclar sus tiempos. El trazo del ciclo es el mapa oficial, en `datos-fuente/`. En Camacho solo para cuando va hacia 16 de Septiembre, y ahí todos bajan; para ir a Alpha se sube en 16 de Septiembre. Lo confirmó RUTA en Facebook en diciembre de 2026. Está en `NO_PARA`, en `scripts/lineas.py`. En un servidor en uso: `servidor/cambios/007-ciclo-alpha.sql`.
 
-Lo que sigue es del servicio anterior y se puede quitar cuando ya nadie use una versión vieja.
+Lo que sigue es del servicio que corre hoy.
 
 La Línea 3 tiene dos servicios: Valsequillo-CAPU y Valsequillo-Alpha. En los datos y en el servidor el segundo es la línea 5; en pantalla siempre dice Línea 3 (`numero()` en `src/red.ts`). RUTA no publica su trazo, así que sale de `datos-fuente/ramal-alpha.json`, dibujado a mano de Cristal a Alpha. Para ponerlo en un servidor en uso: `servidor/cambios/005-alpha.sql`.
