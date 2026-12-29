@@ -90,7 +90,7 @@ export const parada = (id: string) => PARADAS.find((p) => p.id === id);
 const pt = (e: { lat: number; lon: number }): Punto => [e.lat, e.lon];
 /** Metros a una parada, por el lado que quede más cerca: en la Línea 4 los dos andenes llegan a estar a 290 m. */
 const andenes = new Map(PARADAS.map((q) => [q.id, SENTIDOS.filter((s) => numero(s.linea) === q.linea).flatMap((s) => s.estaciones.filter((e) => e.nombre === q.nombre).map(pt))]));
-const hastaParada = (p: Punto, q: Parada) => Math.min(...andenes.get(q.id)!.map((x) => distancia(p, x)));
+const hastaParada = (p: Punto, q: Parada) => Math.min(...(andenes.get(q.id) ?? [pt(q)]).map((x) => distancia(p, x)));
 export const paradaCercana = (p: Punto) => PARADAS.map((q) => ({ q, d: hastaParada(p, q) })).reduce((a, b) => (b.d < a.d ? b : a));
 
 export type Tramo = { linea: number; sentido: 0 | 1; sube: Estacion; baja: Estacion };
@@ -141,7 +141,7 @@ export const sirven = (t: Tramo) => SENTIDOS.filter((s) => numero(s.linea) === n
 export const rumbo = (t: Tramo) => [...new Set(sirven(t).map((x) => x.s.hacia))].join(' o ');
 export const caminata = (a: Tramo, b: Tramo) => distancia(pt(a.baja), pt(b.sube));
 /** Metros a pie entre la parada que elegiste y la estación donde sí para el camión en ese sentido. 0 si es la misma. */
-export const aPie = (p: Parada, e: Estacion) => (p.nombre === e.nombre ? 0 : distancia(pt(p), pt(e)));
+export const aPie = (p: Pick<Parada, 'nombre' | 'lat' | 'lon'>, e: Estacion) => (p.nombre === e.nombre ? 0 : distancia(pt(p), pt(e)));
 
 /** Segundos de viaje, con las caminatas pero sin las esperas. */
 /** Tiempos medidos de todas las líneas, con la clave línea|sentido|tramo. */

@@ -3,10 +3,13 @@ import { BackHandler, FlatList, Modal, Pressable, ScrollView, View } from 'react
 import Svg, { Circle, G, Path, Polyline, Rect, Text as Letra } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { abordar, alimentadora, buscar, cercaDe, masCerca, nombreRuta, propone, rango, tambien, type Hallazgo, type Ruta } from './alimentadoras';
+import { Corrige } from './Corrige';
 import { Escena } from './Escena';
 import { distancia, faltan, indice, llegada, porDonde, puntoEn, segundosEntre, type Camion, type Punto, type Sentido } from './linea';
-import { medidosDe, parada, velBase, type Medidos } from './red';
+import { medidosDe, parada, velBase, type Medidos, type Tramo } from './red';
+import { Reportes } from './Reportes';
 import * as servidor from './servidor';
+import { deTuViaje, type Reporte } from './tiposReporte';
 import { ALIM, AMARILLO, Boton, Chip, COLOR, Etiquetas, Franja, gente, Text, TextInput, texto, TINTA, useTema } from './ui';
 import { subir, ubicar, ubicarCallado } from './viaje';
 
@@ -14,6 +17,8 @@ import { subir, ubicar, ubicarCallado } from './viaje';
 export type Abierta = { id: number; sentido: 0 | 1; sube: number; baja: number };
 export type EnVivo = { lista: Camion[]; viejo: number; medidos: Medidos };
 const sentidoDe = (x: Abierta) => alimentadora(x.id)!.sentidos[x.sentido];
+/** Como un tramo del planeador, para los reportes. */
+export const tramoDe = (x: Abierta): Tramo => ({ linea: x.id, sentido: x.sentido, sube: sentidoDe(x).estaciones[x.sube], baja: sentidoDe(x).estaciones[x.baja] });
 export const abre = (r: Ruta, sentido: 0 | 1, sube: number): Abierta => ({ id: r.id, sentido, sube, baja: r.sentidos[sentido].estaciones.length - 1 });
 export const abreEn = (r: Ruta, p: Punto | null) => { const x = propone(r, p); return abre(r, x.sentido, x.sube); };
 export const misma = (a: Abierta, b: Abierta) => a.id === b.id && a.sentido === b.sentido && a.sube === b.sube && a.baja === b.baja;
@@ -118,7 +123,7 @@ function Lista({ titulo, est, desde, listo, cerrar }: { titulo: string; est: Sen
 }
 
 /** Una alimentadora: en cuánto llega a tu parada, y "Ya me subí". */
-export function RutaAbierta({ x, vivo, ocupada, guardada, abrir, cerrar, guardar, arranco }: { x: Abierta; vivo: EnVivo; ocupada: boolean; guardada: boolean; abrir: (x: Abierta) => void; cerrar: () => void; guardar: () => void; arranco: () => Promise<void> }) {
+export function RutaAbierta({ x, reportes, vivo, ocupada, guardada, abrir, cerrar, guardar, arranco }: { x: Abierta; reportes: Reporte[]; vivo: EnVivo; ocupada: boolean; guardada: boolean; abrir: (x: Abierta) => void; cerrar: () => void; guardar: () => void; arranco: () => Promise<void> }) {
   const { s, c } = useTema(), arriba = useSafeAreaInsets().top, r = alimentadora(x.id)!, o = sentidoDe(x), sube = o.estaciones[x.sube], baja = o.estaciones[x.baja];
   const [elige, setElige] = useState<null | 'sube' | 'baja'>(null), [mapa, setMapa] = useState(false), [todas, setTodas] = useState(false), [error, setError] = useState(''), [va, setVa] = useState(false), [paso, setPaso] = useState<number | null>(null);
   useEffect(() => { const h = BackHandler.addEventListener('hardwareBackPress', () => { cerrar(); return true; }); return () => h.remove(); }, [cerrar]);
@@ -154,7 +159,7 @@ export function RutaAbierta({ x, vivo, ocupada, guardada, abrir, cerrar, guardar
     <View style={{ flex: 1 }}><Text style={s.rotulo}>{k === 'sube' ? 'Subo en' : 'Bajo en'}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={`${k === 'sube' ? 'Subo en' : 'Bajo en'} ${e.nombre}. Toca para cambiar`} style={s.sel} onPress={() => setElige(k)}><Text style={[s.selT, { fontSize: 15 }]} numberOfLines={2}>{e.nombre}</Text></Pressable></View>); };
   return (
-    <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+    <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingBottom: 70 }}>
       <View style={[s.cabeza, { backgroundColor: COLOR[r.id], paddingTop: arriba + 14 }]}>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Text style={[s.marca, { flex: 1 }]}>{nombreRuta(r)} hacia {o.hacia}</Text>
           <Pressable accessibilityRole="button" onPress={cerrar} style={s.contorno}><Text style={s.contornoT}>Volver</Text></Pressable></View>
@@ -179,6 +184,7 @@ export function RutaAbierta({ x, vivo, ocupada, guardada, abrir, cerrar, guardar
           : <Boton linea={r.id} t={va ? 'Buscando tu ubicación…' : v ? 'Ya me subí a este camión' : 'Ya me subí'} off={va} onPress={meSubi} />}
         <Boton centro t={guardada ? 'Quitar de Viaje' : 'Guardar en Viaje'} onPress={guardar} />
         {v && <Text style={s.suave}>Una vez arriba, tu viaje dura unos {rango(Math.max(60, dura))}. Va entre el tráfico, por eso damos un rango.</Text>}
+        <Reportes todos lista={deTuViaje(reportes, [tramoDe(x)])} />
         {vs.length > 1 && <Text style={s.suave}>{vs.length === 2 ? 'Atrás viene otra, llega' : 'Atrás vienen más, la siguiente llega'} en {rango(vs[1].seg)}.</Text>}
         {otras.length > 0 && <View style={{ marginTop: 12 }}><Text style={s.h2}>{otras.length > 1 ? 'También te sirven' : 'También te sirve'}</Text>
           <Text style={[s.suave, { marginBottom: 8 }]}>Pasan por donde esperas y te dejan en {baja.nombre}.</Text>
@@ -190,6 +196,7 @@ export function RutaAbierta({ x, vivo, ocupada, guardada, abrir, cerrar, guardar
         {mapa && <Mapa r={r} x={x} lista={vivo.viejo > 90 ? [] : vivo.lista} />}
         <Boton centro t={todas ? 'Ocultar paradas' : `Ver las ${o.estaciones.length} paradas`} onPress={() => setTodas(!todas)} />
         {todas && <ParadasRuta s={o} marcas={[x.sube, x.baja]} lista={vivo.viejo > 90 ? [] : vivo.lista} mio={v?.c.id} />}
+        <Corrige r={r} s={o} sube={x.sube} />
         <Text style={[s.suave, { marginTop: 14 }]}>RUTA no publica el horario de las alimentadoras. Los tiempos son estimados.</Text>
       </View>
       {elige && <Lista titulo={elige === 'sube' ? '¿Dónde te subes?' : '¿Dónde te bajas?'} desde={elige === 'sube' ? 0 : x.sube + 1} est={elige === 'sube' ? o.estaciones.slice(0, -1) : o.estaciones.slice(x.sube + 1)} cerrar={() => setElige(null)}

@@ -18,13 +18,15 @@ Por ahora solo hay para Android (7 en adelante, 64 bits).
 Si usas [Obtainium](https://github.com/ImranR98/Obtainium), agrega `https://github.com/ItsNery/ya-viene` y te avisa cuando salga una nueva.
 
 ## Cómo se usa
-Pon en qué parada estás y a cuál vas. Si alguien viene compartiendo, ves en cuánto llega y cuántas estaciones le faltan. Si no, por lo menos sabes cuánto dura tu viaje y, cuando hay registro, hace cuánto pasó el último. Fuera de horario te dice a qué hora empieza el servicio.
+Pon en qué parada estás y a dónde vas: una estación, una colonia o una esquina. Si alguien viene compartiendo, ves en cuánto llega y cuántas estaciones le faltan. Si no, por lo menos sabes cuánto dura tu viaje y, cuando hay registro, hace cuánto pasó el último. Fuera de horario te dice a qué hora empieza el servicio.
 
 Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a compartir. Puedes apagar la pantalla: te avisa antes de tu parada y deja de compartir sola cuando llegas. De paso te pregunta si va lleno, cómo está el clima y si jala el wifi (o si de plano ni hay). Contestar es opcional, pero le ayuda al que viene atrás.
 
 Desde la parada también puedes avisar, con el botón flotante **Reportar o ayuda**: si acaba de pasar uno, si pasó y no se paró, si llevas mucho esperando, si la estación está cerrada o si hay desvío o tráfico. Los avisos caducan solos, entre 15 minutos y 2 horas. Ahí mismo están los teléfonos de emergencias y del RUTA, también cuando ya vas arriba.
 
-**Alimentadoras:** en la pestaña Líneas, toca **Alimentadoras**. Salen primero las que pasan cerca de ti, y puedes buscar la tuya por colonia, calle, estación o número. Al abrir una ves en cuánto llega a tu parada, cuáles otras te sirven y su recorrido, y ahí mismo la compartes con **Ya me subí**. Si la usas diario, guárdala y te sale en Viaje. Como van entre el tráfico, el tiempo es un rango.
+**Alimentadoras:** si con una llegas bastante antes, Viaje te la propone sola y tú decides si la usas o te vas solo por las líneas. Para verlas todas, en la pestaña Líneas, toca **Alimentadoras**. Salen primero las que pasan cerca de ti, y puedes buscar la tuya por colonia, calle, estación o número. Al abrir una ves en cuánto llega a tu parada, cuáles otras te sirven y su recorrido, y ahí mismo la compartes con **Ya me subí**. Si la usas diario, guárdala y te sale en Viaje. Como van entre el tráfico, el tiempo es un rango. Si algo no coincide con la calle, dilo en **¿Algo no coincide?**, hasta abajo de cada ruta.
+
+**Avisos:** si quieres, tu teléfono pregunta una vez al día si salió una versión nueva o cambió el servicio, y te lo dice con una notificación. Se prende y se apaga hasta abajo de Viaje.
 
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
@@ -41,7 +43,8 @@ Para que no digas que no te avisamos:
 - **Abuso:** para que nadie llene la app de camiones inventados, al empezar un viaje guardamos una huella de tu conexión. No es tu IP ni está ligada a tu viaje, y se borra sola unos 15 minutos después.
 - **Si vas solo compartiendo:** quien ya sepa que vas en ese camión puede ver por dónde va. Si eso te preocupa, no compartas ese viaje; la app te sirve igual para ver los demás.
 - **Reportes desde la parada:** guardamos la parada, qué reportaste y la hora, con un número al azar distinto para cada reporte. Tu celular revisa que estés cerca, pero no manda tu ubicación. También guardamos la misma huella de tu conexión, para frenar abusos. Dejan de verse en 2 horas o menos, y se borran solos pasadas 3.
-- **Versiones:** al abrir la app, le pregunta a nuestro servidor cuál es la última. No manda la tuya ni nada de tu celular.
+- **Versiones y avisos:** al abrir la app, y una vez al día si tienes prendidos los avisos, le pregunta a nuestro servidor cuál es la última versión y si hay cambios en el servicio. No manda la tuya ni nada de tu celular.
+- **Correcciones de alimentadoras:** solo sumamos cuántas personas marcaron cada cosa, por mes. También usan la huella de tu conexión, para frenar abusos.
 - **Paradas:** cuando no viene ningún camión, la app le pregunta al servidor hace cuánto pasó uno por tu parada. Esa consulta no se guarda en nuestra base.
 
 No te prometemos seguridad perfecta, porque nadie puede. Lo que hicimos fue guardar lo menos posible, para que haya poco que se pueda filtrar. Y no tienes que creernos: todo el código está aquí. Lo que se guarda, tabla por tabla, está en [DESARROLLO.md](DESARROLLO.md#qué-guarda-el-servidor).
@@ -51,7 +54,8 @@ Está en pruebas, así que tómala con calma:
 
 - Los tiempos son estimados. Empiezan con una velocidad supuesta y se afinan solos con los viajes que se van compartiendo.
 - Si nadie comparte, no hay camión que ver. Pásala a quien use el RUTA.
-- El buscador de viajes solo combina las 4 líneas; las alimentadoras se consultan aparte. RUTA no publica sus horarios, y desde ellas todavía no se puede reportar.
+- RUTA no publica los horarios de las alimentadoras. La app supone que se esperan más que una línea, y puede que a esa hora ya no pasen.
+- Los avisos los manda tu teléfono cuando puede, no al instante. Si lo reinicias, vuelven al abrir la app.
 - Muchas paradas de alimentadora no tienen nombre oficial. Les pusimos el de la esquina, y alguna puede estar mal.
 - El ramal a Limones de la Línea 2 todavía no está.
 - Si van dos camiones pegados, se ven como uno.

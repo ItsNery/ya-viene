@@ -390,6 +390,43 @@ $$;
 revoke execute on function public.reportar_parada(uuid, int, int, text, text, boolean), public.reportes_parada() from public;
 grant execute on function public.reportar_parada(uuid, int, int, text, text, boolean), public.reportes_parada() to anon, authenticated;
 
+-- Lo que la gente nota mal en una alimentadora, con un toque. Solo se cuentan: sin texto, sin hora y sin saber de quién.
+create table privado.correcciones (
+  mes date not null, linea smallint not null, sentido smallint not null, parada smallint not null, -- 0 si es de toda la ruta
+  tipo text not null check (tipo in ('domingo', 'recorrido', 'parada', 'nombre')),
+  veces int not null default 1, primary key (mes, linea, sentido, parada, tipo)
+);
+alter table privado.correcciones enable row level security;
+create or replace function public.corregir(p_linea int, p_sentido int, p_parada int, p_tipo text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare o text := 'corregir ' || privado.origen();
+begin
+  if not exists (select 1 from privado.alimentadoras a where a.linea = p_linea and a.sentido = p_sentido)
+    or (p_tipo in ('parada', 'nombre')) is distinct from exists (select 1 from privado.estaciones e where e.linea = p_linea and e.sentido = p_sentido and e.estacion = p_parada)
+    or (p_tipo in ('domingo', 'recorrido') and p_parada <> 0) then
+    raise exception 'Esa parada no existe';
+  end if;
+  delete from privado.intentos where hora < now() - interval '10 minutes';
+  if (select count(*) from privado.intentos i where i.origen = o) >= 20 then
+    raise exception 'Demasiadas respuestas desde esta conexión. Intenta en unos minutos.';
+  end if;
+  insert into privado.intentos (origen) values (o);
+  insert into privado.correcciones as c (mes, linea, sentido, parada, tipo) values (date_trunc('month', now() at time zone 'America/Mexico_City')::date, p_linea, p_sentido, p_parada, p_tipo)
+  on conflict (mes, linea, sentido, parada, tipo) do update set veces = c.veces + 1;
+end $$;
+
+-- Aviso de cambio en el servicio, para todos. Al publicar uno:
+-- insert into privado.aviso (titulo, texto, hasta) values ('Título corto', 'Qué cambia y desde cuándo.', now() + interval '7 days');
+create table privado.aviso (
+  id int generated always as identity primary key, titulo text not null check (length(titulo) <= 60), texto text not null check (length(texto) <= 240), hasta timestamptz not null
+);
+alter table privado.aviso enable row level security;
+create or replace function public.aviso_app() returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', a.id, 'titulo', a.titulo, 'texto', a.texto) from privado.aviso a where a.hasta > now() order by a.id desc limit 1;
+$$;
+revoke execute on function public.corregir(int, int, int, text), public.aviso_app() from public;
+grant execute on function public.corregir(int, int, int, text), public.aviso_app() to anon, authenticated;
+
 -- Borra lo vencido cada 5 minutos, aunque nadie abra la app: viajes que no alcanzaron a despedirse, huellas y reportes.
 create or replace function privado.limpiar() returns void language sql set search_path = '' as $$
   delete from public.viajes where visto < now() - interval '1 hour';

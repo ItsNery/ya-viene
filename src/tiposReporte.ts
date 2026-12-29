@@ -1,6 +1,7 @@
 // Reportes desde la parada: un toque, sin texto libre, y se borran solos.
+import { esAlimentadora, nombreRuta, RUTAS } from './alimentadoras';
 import { distancia, tolerancia, type Punto } from './linea';
-import { mismo, numero, sentido, SENTIDOS, type Tramo } from './red';
+import { mismo, numero, SENTIDOS, type Tramo } from './red';
 
 export const TIPOS = [
   { tipo: 'acaba', boton: 'Acaba de pasar uno', dice: 'Vieron pasar un camión' },
@@ -14,9 +15,12 @@ export type Reporte = { linea: number; sentido: 0 | 1; estacion: string; tipo: T
 /** Los que duran horas se pueden confirmar o dar por terminados; los demás caducan en minutos. */
 export const dura = (t: Tipo) => t === 'cerrada' || t === 'trafico';
 export const dice = (t: Tipo) => TIPOS.find((x) => x.tipo === t)!.dice;
+/** Una parada de alimentadora es una esquina: no se cierra ni tiene torniquete. */
+export const tiposDe = (linea: number) => TIPOS.filter((t) => t.tipo !== 'cerrada' || !esAlimentadora(linea));
 export const cuantos = (r: Reporte) => `${r.personas === 1 ? '1 persona, sin confirmar' : `${r.personas} personas`}, hace ${Math.max(1, Math.round(r.hace / 60))} min`;
 
-export type Lugar = Pick<Reporte, 'linea' | 'sentido' | 'estacion'> & { hacia: string };
+/** `clave` es como se llama en el servidor, si no es igual. */
+export type Lugar = Pick<Reporte, 'linea' | 'sentido' | 'estacion'> & { hacia: string; clave?: string };
 const CERCA = 250; // metros a la parada para poder reportar
 /** Las paradas donde puedes reportar desde donde estás: la de tu viaje si estás ahí; si no, la más cercana, una por sentido. Vacía si ninguna queda cerca. */
 export function dondeReportar(p: Punto, precision: number | null, tramo?: Tramo | null): { lugares: Lugar[]; cerca: string; metros: number } {
@@ -31,6 +35,21 @@ export function dondeReportar(p: Punto, precision: number | null, tramo?: Tramo 
     else if (ya.hacia !== x.s.hacia) ya.hacia += ` o ${x.s.hacia}`;
   }
   return { lugares, cerca: una.e.nombre, metros: una.d };
+}
+
+const ESQUINA = 60; // una esquina es más chica que una estación
+/** Las alimentadoras que paran donde estás, una por ruta y sentido, la más cercana primero. Si ya vas a tomar una de ahí, solo esa. */
+export function alimentadorasAqui(p: Punto, precision: number | null, tramo?: Tramo | null): (Lugar & { titulo: string })[] {
+  const hasta = ESQUINA + tolerancia(precision), r: (Lugar & { titulo: string; d: number })[] = [];
+  for (const x of RUTAS) for (const s of x.sentidos) {
+    const ds = s.estaciones.slice(0, -1).map((e) => distancia(p, [e.lat, e.lon])), mia = tramo?.linea === s.linea && tramo.sentido === s.sentido ? s.estaciones.indexOf(tramo.sube) : -1;
+    const tuya = mia >= 0 && ds[mia] <= hasta, i = tuya ? mia : ds.indexOf(Math.min(...ds));
+    if (ds[i] > hasta) continue;
+    const l = { linea: s.linea, sentido: s.sentido, estacion: s.estaciones[i].nombre, clave: `Parada ${i + 1}`, hacia: s.hacia, titulo: `${nombreRuta(x)} hacia ${s.hacia}`, d: ds[i] };
+    if (tuya) return [l];
+    r.push(l);
+  }
+  return r.sort((a, b) => a.d - b.d);
 }
 
 const PESO: Tipo[] = ['cerrada', 'trafico', 'paso', 'espera', 'acaba'];

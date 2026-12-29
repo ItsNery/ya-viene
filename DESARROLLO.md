@@ -34,6 +34,8 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
 - `src/Reportes.tsx`: reportes desde la parada y teléfonos; las opciones y cuáles le importan a tu viaje están en `src/tiposReporte.ts`. Cuánto dura cada uno está en `reportes_parada()`, en el servidor.
 - `src/alimentadoras.ts`: las 36 alimentadoras e integradoras, con su buscador; `src/Rutas.tsx`, sus pantallas. En los datos y en el servidor su línea va de 1000 en adelante (`id_de` en `scripts/alimentadoras.py`: la A30 es 1300, la A6A es 1061, la Integradora 2A es 9021). No cambies esos números, porque los promedios guardados dependen de ellos.
+- `src/combinar.ts`: busca viajes que mezclan líneas y alimentadoras, y las esquinas y colonias que se pueden escoger. Solo propone algo si ahorra 8 minutos o más (`VALE`) o si es la única manera. Las esperas que supone están en `ESPERA`.
+- `src/novedades.ts`: la revisión diaria con la app cerrada. `src/Corrige.tsx`: lo que la gente marca mal en una ruta.
 - `src/alimentadoras.json`: sale de `datos-fuente/alimentadoras.json` con `python3 scripts/alimentadoras.py`. Si cambian las paradas o el largo de una ruta, el servidor también tiene que saberlo: `--sql` da la lista.
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
 
@@ -44,7 +46,9 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `privado.pasos`: a qué hora pasó el último camión por cada tramo de 250 m. No dice cuál camión ni qué viaje.
 - `privado.tramos`: por mes, tipo de día y hora, cuánto se tarda en cruzar cada tramo de 250 m y cuánto pasó desde el camión anterior. Solo sumas y cuántos registros van.
 - `privado.conteos`: por mes, tipo de día y hora, cuántas subidas y bajadas hubo en cada estación. Van por separado a propósito, para no poder armar el viaje de nadie.
-- `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje o hizo un reporte. No está ligado a ninguno de los dos y se borra pasados 10 minutos.
+- `privado.correcciones`: por mes, cuántas veces se marcó que algo no coincide en una alimentadora. Solo la suma.
+- `privado.aviso`: los avisos que publicamos nosotros.
+- `privado.intentos`: para frenar abusos, un hash con sal de la IP y la hora en que esa conexión empezó un viaje, hizo un reporte o marcó una corrección. No está ligado a ninguno y se borra pasados 10 minutos.
 - Lo vencido lo borra `privado.limpiar()`, cada 5 minutos con `pg_cron`. Donde no hay `pg_cron`, se borra cuando alguien empieza un viaje o reporta.
 
 Los viajes no se guardan ni para analizarlos: lo útil se suma en el momento y el viaje se borra. Las sumas sí se quedan.
@@ -78,6 +82,12 @@ select linea, sentido, hora, round((sum(entre) / sum(intervalos) / 60)::numeric,
 from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 ```
 
+Qué dice la gente que no coincide en las alimentadoras (`parada` 0 es toda la ruta; las demás cuentan desde 1, en el orden de `src/alimentadoras.json`):
+
+```sql
+select linea, sentido, parada, tipo, sum(veces) as veces from privado.correcciones group by 1, 2, 3, 4 order by 5 desc;
+```
+
 ## Detalles que conviene saber
 - La subida se cuenta en la última estación que quedó atrás al tocar "Ya me subí"; si alguien lo toca tarde, sale corrida.
 - La velocidad inicial de 17 km/h es un supuesto (`VEL_BASE` en `src/linea.ts`). Donde ya hay 3 pasadas o más, la app usa el tiempo medido (`tiempos()` en el servidor).
@@ -85,13 +95,15 @@ from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 - Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
 - Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.
 - Después de publicar una versión en Releases, avísale a la app desde el SQL Editor: `update privado.version set numero = '0.5.0';`. Hazlo al final, para no mandar a nadie a bajar algo que todavía no está.
+- Para avisar de un cambio en el servicio: `insert into privado.aviso (titulo, texto, hasta) values ('Título corto', 'Qué cambia y desde cuándo.', now() + interval '7 days');`. Sale en Viaje y, a quien tiene prendidos los avisos, como notificación. Les llega a todos: revísalo antes.
+- `RECEIVE_BOOT_COMPLETED` está bloqueado en `app.json` para que nada se prenda solo al reiniciar el teléfono. Por eso la revisión diaria se reanuda al abrir la app.
 - Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.
 
 ## Alimentadoras
 
 `datos-fuente/alimentadoras.json` son los KMZ de RUTA ya limpios. Cada KMZ trae todas las paradas de la ruta sin decir de qué sentido son, así que se dejaron solo las que quedan del lado por donde va el camión. El nombre es el de la esquina más cercana, salvo unas que se pusieron a mano (`A_MANO`). La A21 y la A29 traen además un recorrido marcado "D" y "S-D", y la A25 dos versiones; aquí está solo uno de cada una.
 
-No entran al planeador (`planear` en `src/red.ts`). El servidor solo las manda a quien las pide, con `camiones(p_todas => true)`, porque las versiones anteriores a la 0.6 no las conocen. En un servidor en uso: `servidor/cambios/008-alimentadoras.sql`, antes de publicar la 0.6.
+No entran al planeador de las líneas (`planear` en `src/red.ts`); las combina `src/combinar.ts`. En los reportes sus paradas viajan como "Parada 12", porque así se llaman en el servidor. El servidor solo las manda a quien las pide, con `camiones(p_todas => true)`, porque las versiones anteriores a la 0.6 no las conocen. En un servidor en uso: `servidor/cambios/008-alimentadoras.sql`, antes de publicar la 0.6.
 
 ## Servicio a Alpha
 

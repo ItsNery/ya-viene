@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text as RNText, TextInput as RNTextInput, useColorScheme, View, type TextInputProps, type TextProps } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Camion } from './linea';
 import { alimentadora, RUTAS } from './alimentadoras';
@@ -55,6 +56,8 @@ export const Franja = ({ linea }: { linea: number }) => <View pointerEvents="non
 
 export function Chip({ linea: l, lado = 34 }: { linea: number; lado?: number }) {
   const { s } = useTema(), linea = numero(l), clave = alimentadora(l)?.clave;
+  // Una esquina por la que pasan alimentadoras, sin decir cuál: el letrero de la parada.
+  if (l === ALIM) return <View accessibilityLabel="Parada de alimentadora" style={[s.chip, { width: lado, height: lado, backgroundColor: COLOR[ALIM] }]}><Svg width={lado * 0.62} height={lado * 0.62} viewBox="0 0 20 20"><Path d="M3 5q0-3 3-3h8q3 0 3 3v10H3z" fill="#fff" /><Path d="M5 5h10v5H5z" fill={COLOR[ALIM]} /><Path d="M4 15h3v3H4zM13 15h3v3h-3z" fill="#fff" /></Svg></View>;
   return <View style={[s.chip, clave ? { minWidth: lado * 1.7, paddingHorizontal: 6 } : { width: lado }, { height: lado, backgroundColor: COLOR[linea] }]} accessibilityLabel={nombre(l)}><Text style={[s.chipT, { fontSize: lado * (clave ? 0.45 : 0.53) }]}>{clave ?? linea}</Text></View>;
 }
 
