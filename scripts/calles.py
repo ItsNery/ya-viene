@@ -14,7 +14,7 @@ from shapely import wkb
 from shapely.geometry import box, mapping
 
 VERSION = '2026-12-16.0'
-CAJA = (-98.36, 18.89, -98.02, 19.17)  # la misma que CAJA en src/mapaEstilo.ts
+CAJA = (-98.42, 18.82, -97.98, 19.28)  # la misma que CAJA en src/mapaEstilo.ts
 SALE = Path(__file__).parent.parent / 'assets/mapa/calles'
 # Desde qué acercamiento se ve cada calle.
 CALLES = {'motorway': 9, 'trunk': 9, 'primary': 10, 'secondary': 11, 'tertiary': 12, 'residential': 13, 'unclassified': 13, 'living_street': 13, 'pedestrian': 14}

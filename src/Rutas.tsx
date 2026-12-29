@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, FlatList, Modal, Pressable, ScrollView, View } from 'react-native';
-import Svg, { Circle, G, Polyline, Rect, Text as Letra } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { abordar, alimentadora, buscar, cercaDe, masCerca, nombreRuta, propone, rango, tambien, type Hallazgo, type Ruta } from './alimentadoras';
 import { Corrige } from './Corrige';
 import { Escena } from './Escena';
-import { distancia, faltan, indice, llegada, porDonde, puntoEn, segundosEntre, type Camion, type Punto, type Sentido } from './linea';
+import { distancia, faltan, indice, llegada, porDonde, segundosEntre, type Camion, type Punto, type Sentido } from './linea';
+import { MapaRuta } from './Mapa';
 import { medidosDe, parada, velBase, type Medidos, type Tramo } from './red';
 import { Reportes } from './Reportes';
 import * as servidor from './servidor';
@@ -86,32 +86,6 @@ export function ParadasRuta({ s: r, de = 0, a = r.estaciones.length - 1, marcas 
   );
 }
 
-/** El recorrido a escala, con el norte arriba. No trae calles: es para ver por dónde da la vuelta. */
-function Mapa({ r, x, lista }: { r: Ruta; x: Abierta; lista: Camion[] }) {
-  const { c, oscuro } = useTema(), W = 400, H = 320, s = r.sentidos[x.sentido], C = Math.cos((19.05 * Math.PI) / 180);
-  const f = useMemo(() => {
-    const t = r.sentidos.flatMap((o) => o.traza), X = t.map((p) => p[1] * C), Y = t.map((p) => -p[0]), x0 = Math.min(...X), y0 = Math.min(...Y), w = Math.max(...X) - x0, h = Math.max(...Y) - y0;
-    const k = Math.min((W - 60) / (w || 1e-4), (H - 60) / (h || 1e-4));
-    return (p: Punto): [number, number] => [(p[1] * C - x0) * k + (W - w * k) / 2, (-p[0] - y0) * k + (H - h * k) / 2];
-  }, [r]);
-  const linea = (o: Sentido) => o.traza.map((p) => f(p).map((n) => n.toFixed(1)).join()).join(' ');
-  // Si las dos paradas quedan casi encimadas, un letrero va arriba y el otro abajo.
-  const [[ax, ay], [bx, by]] = [x.sube, x.baja].map((i) => f(puntoEn(s, s.estaciones[i].metros))), juntas = Math.abs(ay - by) < 20 && Math.abs(ax - bx) < 70;
-  const marca = (a: number, b: number, t: string, mueve: number) => { const der = a > W * 0.55; return (
-    <G key={t}><Circle cx={a} cy={b} r={8} fill={AMARILLO} stroke={c.linea(r.id)} strokeWidth={3} />
-      <Letra x={a + (der ? -14 : 14)} y={b + 5 + (juntas ? mueve : 0)} textAnchor={der ? 'end' : 'start'} fontSize={15} fontWeight="800" fontFamily="Figtree" fill={c.tinta}>{t}</Letra></G>); };
-  return (
-    <View accessible accessibilityRole="image" accessibilityLabel={`Mapa del recorrido de ${nombreRuta(r)}`} style={{ width: '100%', aspectRatio: W / H, backgroundColor: oscuro ? '#17204a' : '#eef1fc', borderRadius: 8, marginTop: 4 }}>
-      <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
-        {r.sentidos.filter((o) => o !== s).map((o) => <Polyline key={o.sentido} points={linea(o)} fill="none" stroke={oscuro ? '#46539a' : '#b3bde4'} strokeWidth={4} strokeLinejoin="round" />)}
-        <Polyline points={linea(s)} fill="none" stroke={c.linea(r.id)} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
-        {marca(ax, ay, 'Subes', ay <= by ? -14 : 14)}{marca(bx, by, 'Bajas', ay <= by ? 14 : -14)}
-        {lista.filter((v) => v.linea === s.linea && v.sentido === s.sentido).map((v) => { const [a, b] = f(puntoEn(s, v.metros)); return <G key={v.id}><Rect x={a - 14} y={b - 9} width={28} height={18} rx={5} fill={COLOR[r.id]} stroke="#fff" strokeWidth={2} /><Rect x={a - 8} y={b - 4} width={16} height={6} rx={1} fill="#fff" /></G>; })}
-      </Svg>
-    </View>
-  );
-}
-
 function Lista({ titulo, est, desde, listo, cerrar }: { titulo: string; est: Sentido['estaciones']; desde: number; listo: (i: number) => void; cerrar: () => void }) {
   const { s, c } = useTema(), m = useSafeAreaInsets();
   return (
@@ -188,7 +162,7 @@ export function RutaAbierta({ x, reportes, vivo, ocupada, guardada, abrir, cerra
         {r.conecta.length > 0 && <View style={{ marginTop: 12 }}><Text style={s.h2}>Conecta con</Text>
           {r.conecta.map((k) => parada(k)!).map((p) => <Paso key={p.id} linea={p.linea} t={p.nombre} />)}</View>}
         <View style={[s.fila, { marginTop: 10 }]}><Pill icono="mapa" linea={r.id} si={mapa} t="Mapa" onPress={() => setMapa(!mapa)} /><Pill icono="lista" linea={r.id} si={todas} t={`${o.estaciones.length} paradas`} onPress={() => setTodas(!todas)} /></View>
-        {mapa && <Mapa r={r} x={x} lista={vivo.viejo > 90 ? [] : vivo.lista} />}
+        {mapa && <MapaRuta r={r} sentido={x.sentido} sube={x.sube} baja={x.baja} lista={vivo.viejo > 90 ? [] : vivo.lista} />}
         {todas && <ParadasRuta s={o} marcas={[x.sube, x.baja]} lista={vivo.viejo > 90 ? [] : vivo.lista} mio={v?.c.id} />}
         <Corrige r={r} s={o} sube={x.sube} />
         <Text style={[s.suave, { marginTop: 14 }]}>RUTA no publica el horario de las alimentadoras. Los tiempos son estimados y van por rango, por el tráfico.</Text>

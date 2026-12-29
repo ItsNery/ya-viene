@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { RUTAS } from '../src/alimentadoras';
-import { ANDENES, CAJA, enCaja, estilo } from '../src/mapaEstilo';
+import { ANDENES, CAJA, enCaja, encuadre, estilo } from '../src/mapaEstilo';
 import { PARADAS, SENTIDOS } from '../src/red';
 
 const e = estilo({ fondo: '#fff', tinta: '#000', suave: '#555', linea: () => '#123456' }, false);
@@ -28,3 +28,11 @@ test('hay calles para todo el mapa y letras para todos los nombres', () => {
   for (const f of usa) assert.ok(existsSync(`assets/mapa/letras/${f}/0-255.pbf`), f as string);
 });
 test('el mapa no le pide nada a internet', () => assert.ok(!/https?:/.test(JSON.stringify(e))));
+test('el encuadre deja todo adentro, sin pasarse', () => {
+  for (const r of RUTAS) {
+    const t = r.sentidos.flatMap((s) => s.traza), W = 379, H = 320, { center, zoom } = encuadre(t, W, H, 34), k = 512 * 2 ** zoom, y = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2;
+    const dx = Math.max(...t.map(([, lon]) => (Math.abs(lon - center[0]) / 360) * k)), dy = Math.max(...t.map(([lat]) => Math.abs(y(lat) - y(center[1])) * k));
+    assert.ok(dx <= W / 2 - 33 && dy <= H / 2 - 33, r.clave);
+    assert.ok(zoom === 16 || dx > W / 2 - 35 || dy > H / 2 - 35, `${r.clave} sale chiquita`);
+  }
+});

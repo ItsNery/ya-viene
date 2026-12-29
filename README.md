@@ -28,7 +28,7 @@ Desde la parada también puedes avisar, con el megáfono de abajo: si acaba de p
 
 **Avisos:** si quieres, tu teléfono pregunta una vez al día si salió una versión nueva o cambió el servicio, y te lo dice con una notificación. Se prende y se apaga hasta abajo de Viaje.
 
-En **Mapa** están las cuatro líneas con sus estaciones sobre las calles de Puebla, y tu punto si diste permiso de ubicación. Las calles vienen dentro de la app: funciona sin internet y nadie se entera de qué parte estás viendo.
+En **Mapa** están las cuatro líneas con sus estaciones sobre las calles de Puebla, y tu punto si diste permiso de ubicación. El recorrido de cada alimentadora también se ve sobre las calles, desde su pantalla. Las calles vienen dentro de la app: funciona sin internet y nadie se entera de qué parte estás viendo.
 
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.

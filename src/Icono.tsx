@@ -38,6 +38,7 @@ const TRAZOS = {
   cuidado: 'M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01',
   listo: 'M20 6 9 17l-5-5',
   centrar: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M22 12L18 12 M6 12L2 12 M12 6L12 2 M12 22L12 18',
+  agrandar: 'M15 3h6v6 M21 3l-7 7 M3 21l7-7 M9 21H3v-6',
 };
 export type NombreIcono = keyof typeof TRAZOS;
 

@@ -4,7 +4,7 @@ import { distancia, type Punto } from './linea';
 import { numero, PARADAS, SENTIDOS } from './red';
 
 /** Oeste, sur, este y norte de lo que cubren las calles. La misma que CAJA en scripts/calles.py. */
-export const CAJA: [number, number, number, number] = [-98.36, 18.89, -98.02, 19.17];
+export const CAJA: [number, number, number, number] = [-98.42, 18.82, -97.98, 19.28];
 export const enCaja = ([lat, lon]: Punto) => lon > CAJA[0] && lon < CAJA[2] && lat > CAJA[1] && lat < CAJA[3];
 
 /** Los puntos de una estación. Casi siempre uno; si los andenes quedan lejos uno del otro, los dos, cada uno con su rumbo. */
@@ -15,6 +15,15 @@ export const ANDENES: Anden[] = PARADAS.flatMap((p): Anden[] => {
   return lejos.length > 1 ? lejos : [{ ...v[0], hacia: undefined, lat: v.reduce((t, x) => t + x.lat, 0) / v.length, lon: v.reduce((t, x) => t + x.lon, 0) / v.length }];
 });
 const TERMINALES = new Set(SENTIDOS.flatMap((s) => [s.estaciones[0], s.estaciones.at(-1)!].map((e) => `${numero(s.linea)}|${e.nombre}`)));
+
+/** El centro y el acercamiento con que se ven todos esos puntos en un cuadro de `w` por `h`. */
+export function encuadre(p: Punto[], w: number, h: number, orilla = 40): { center: [number, number]; zoom: number } {
+  const X = p.map(([, lon]) => (lon + 180) / 360), Y = p.map(([lat]) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2);
+  const x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+  const k = Math.min((w - 2 * orilla) / Math.max(x1 - x0, 1e-7), (h - 2 * orilla) / Math.max(y1 - y0, 1e-7));
+  return { center: [((x0 + x1) / 2) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - y0 - y1))) * 180) / Math.PI], zoom: Math.max(10, Math.min(16, Math.log2(k / 512))) };
+}
+export const TODO: Punto[] = SENTIDOS.flatMap((s) => s.traza);
 
 const punto = (lon: number, lat: number) => ({ type: 'Point' as const, coordinates: [lon, lat] });
 const LINEAS = { type: 'FeatureCollection' as const, features: SENTIDOS.map((s) => ({ type: 'Feature' as const, properties: { l: numero(s.linea) }, geometry: { type: 'LineString' as const, coordinates: s.traza.map(([lat, lon]) => [lon, lat]) } })) };
