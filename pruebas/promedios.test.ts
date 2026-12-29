@@ -57,6 +57,6 @@ test('tiempos: solo con 3 pasadas o más, y prefiere las de esta hora', async ()
 });
 
 test('el servidor tiene las mismas estaciones que la app', async () => {
-  const { q } = await abrir(), f = await q('select linea, sentido, nombre, metros from privado.estaciones order by linea, sentido, estacion');
+  const { q } = await abrir(), f = await q('select linea, sentido, nombre, metros from privado.estaciones where linea < 1000 order by linea, sentido, estacion');
   assert.deepEqual(f.map((x) => [x.linea, x.sentido, x.nombre, x.metros]), TODOS.flatMap((s) => s.estaciones.map((e) => [s.linea, s.sentido, e.nombre, Math.round(e.metros)])));
 });

@@ -33,6 +33,8 @@ Si quieres montar el tuyo, crea un proyecto en supabase.com, corre `servidor/esq
 - `App.tsx` es la pantalla de viaje; `src/Escena.tsx`, el camión llegando a tu estación; `src/MapaLinea.tsx`, la línea con sus camiones; `src/Lineas.tsx`, la otra pestaña. Colores y estilos, claros y oscuros, están en `src/ui.tsx`.
 - `servidor/esquema.sql`: junta en un camión a quienes van en la misma línea y sentido a menos de 150 m.
 - `src/Reportes.tsx`: reportes desde la parada y teléfonos; las opciones y cuáles le importan a tu viaje están en `src/tiposReporte.ts`. Cuánto dura cada uno está en `reportes_parada()`, en el servidor.
+- `src/alimentadoras.ts`: las 36 alimentadoras e integradoras, con su buscador; `src/Rutas.tsx`, sus pantallas. En los datos y en el servidor su línea va de 1000 en adelante (`id_de` en `scripts/alimentadoras.py`: la A30 es 1300, la A6A es 1061, la Integradora 2A es 9021). No cambies esos números, porque los promedios guardados dependen de ellos.
+- `src/alimentadoras.json`: sale de `datos-fuente/alimentadoras.json` con `python3 scripts/alimentadoras.py`. Si cambian las paradas o el largo de una ruta, el servidor también tiene que saberlo: `--sql` da la lista.
 - `src/lineas.json`: trazos y paradas. Se genera de `datos-fuente/*.kmz` con `python3 scripts/lineas.py`.
 
 ## Qué guarda el servidor
@@ -84,6 +86,12 @@ from privado.tramos where intervalos > 0 group by 1, 2, 3 order by 1, 2, 3;
 - Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.
 - Después de publicar una versión en Releases, avísale a la app desde el SQL Editor: `update privado.version set numero = '0.5.0';`. Hazlo al final, para no mandar a nadie a bajar algo que todavía no está.
 - Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.
+
+## Alimentadoras
+
+`datos-fuente/alimentadoras.json` son los KMZ de RUTA ya limpios. Cada KMZ trae todas las paradas de la ruta sin decir de qué sentido son, así que se dejaron solo las que quedan del lado por donde va el camión. El nombre es el de la esquina más cercana, salvo unas que se pusieron a mano (`A_MANO`). La A21 y la A29 traen además un recorrido marcado "D" y "S-D", y la A25 dos versiones; aquí está solo uno de cada una.
+
+No entran al planeador (`planear` en `src/red.ts`). El servidor solo las manda a quien las pide, con `camiones(p_todas => true)`, porque las versiones anteriores a la 0.6 no las conocen. En un servidor en uso: `servidor/cambios/008-alimentadoras.sql`, antes de publicar la 0.6.
 
 ## Servicio a Alpha
 

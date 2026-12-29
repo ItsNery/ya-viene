@@ -1,4 +1,5 @@
 // La red precargada: líneas, paradas, planeador y detección de línea.
+import { alimentadora, esAlimentadora, nombreRuta } from './alimentadoras';
 import datos from './lineas.json';
 import { type Camion, acumular, distancia, indice, proyectar, segundosEntre, tolerancia, VEL_BASE, type Tiempos, type Estacion, type Punto, type Sentido } from './linea';
 
@@ -10,11 +11,13 @@ export const TODOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
 })));
 /** Los que corren hoy. */
 export const SENTIDOS = TODOS.filter((s) => s.linea !== (CICLO ? 5 : 6));
-/** También encuentra el servicio que no corre: puede haber un viaje empezado o gente con una versión anterior. */
-export const sentido = (linea: number, s: 0 | 1) => TODOS.find((x) => x.linea === linea && x.sentido === s)!;
+/** También encuentra las alimentadoras y el servicio que no corre: puede haber un viaje empezado o gente con una versión anterior. */
+export const sentido = (linea: number, s: 0 | 1) => (esAlimentadora(linea) ? alimentadora(linea)?.sentidos[s] : TODOS.find((x) => x.linea === linea && x.sentido === s))!;
 
 /** El 5 y el 6 son los servicios a Alpha: para la gente son Línea 3. */
 export const numero = (linea: number) => (linea === 5 || linea === 6 ? 3 : linea);
+/** Como se le dice: "Línea 2", "A30", "Integradora 1". */
+export const nombre = (linea: number) => (esAlimentadora(linea) ? nombreRuta(alimentadora(linea)!) : `Línea ${numero(linea)}`);
 /** Si pasan por los mismos andenes hacia el mismo lado. El ciclo va aparte: sus camiones no son los de la 3. */
 export const mismo = (a: number, b: number) => numero(a) === numero(b) && (a === 6) === (b === 6);
 const CRISTAL = ([0, 1] as const).map((s) => [3, 5].map((l) => sentido(l, s).estaciones.find((e) => e.nombre === 'Cristal')!.metros));
@@ -42,8 +45,8 @@ export function juntar(lista: Camion[]): Camion[] {
 
 /** Horas en que corre cada línea troncal, según ruta.puebla.gob.mx (diciembre de 2026). */
 export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23], 3: [5, 23], 4: [5, 22], 5: [5, 23], 6: [5, 23] };
-/** Velocidad supuesta mientras no haya viajes medidos. RUTA programa la Línea 4 completa en una hora: va por Periférico y es más rápida. */
-export const velBase = (linea: number) => (linea === 4 ? 31400 / 3600 : VEL_BASE);
+/** Velocidad supuesta mientras no haya viajes medidos. RUTA programa la Línea 4 completa en una hora: va por Periférico y es más rápida. Las alimentadoras no tienen carril propio. */
+export const velBase = (linea: number) => (linea === 4 ? 31400 / 3600 : esAlimentadora(linea) ? 13 / 3.6 : VEL_BASE);
 /** Puebla está siempre en UTC-6. */
 export const hayServicio = (linea: number, ms: number) => { const h = new Date(ms - 6 * 3600000).getUTCHours(); return h >= HORARIO[linea][0] && h < HORARIO[linea][1]; };
 

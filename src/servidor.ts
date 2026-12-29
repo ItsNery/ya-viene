@@ -31,7 +31,8 @@ async function rpc(nombre: string, datos: object = {}, con?: Conexion) {
     clearTimeout(reloj);
   }
 }
-export const camiones = (con?: Conexion): Promise<Camion[]> => rpc('camiones', {}, con);
+/** Con las alimentadoras. */
+export const camiones = (con?: Conexion): Promise<Camion[]> => rpc('camiones', { p_todas: true }, con);
 export const compartir = (viaje: string, linea: number, sentido: number, metros: number) => rpc('compartir', { p_viaje: viaje, p_linea: linea, p_sentido: sentido, p_metros: metros });
 export const reportar = (viaje: string, tipo: string, valor: number) => rpc('reportar', { p_viaje: viaje, p_tipo: tipo, p_valor: valor });
 /** Lo que se reporta desde las paradas y sigue vigente. */

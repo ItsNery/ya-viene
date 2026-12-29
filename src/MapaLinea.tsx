@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { enEstacion } from './alimentadoras';
 import { type Camion } from './linea';
 import { CICLO, enLinea, numero, renglones, sentido, yEnMapa, type Recorte } from './red';
-import { AMARILLO, COLOR, Text, TINTA, useTema } from './ui';
+import { ALIM, AMARILLO, COLOR, Text, TINTA, useTema } from './ui';
 
 const ALTO = 34, DOBLE = 50, EJE = 48, ABRE = 9, LADO = 100; // LADO: cuánto se aparta el ramal
 // De la Línea 3 sale un ramal a Alpha: en Cristal el servicio de antes, en Camacho el ciclo.
@@ -10,7 +11,7 @@ const CRUCE = CICLO ? 'C.C. Camacho Espíritu' : 'Cristal';
 const RAMAL = CICLO ? renglones(6).slice(0, 3).reverse() : renglones(5).slice(renglones(5).findIndex(([n]) => n === CRUCE));
 
 /** La línea con los camiones de los dos sentidos, completa o solo el tramo de `solo`. `marcas` son las paradas de tu viaje. */
-export function MapaLinea({ linea, lista, marcas = [], mio, solo }: { solo?: Recorte; linea: number; lista: Camion[]; marcas?: string[]; mio?: string }) {
+export function MapaLinea({ linea, lista, marcas = [], mio, solo, alEstacion }: { alEstacion?: (parada: string) => void; solo?: Recorte; linea: number; lista: Camion[]; marcas?: string[]; mio?: string }) {
   const { s, c } = useTema(), serv = solo?.servicio ?? linea, filas = solo ? renglones(solo.servicio).slice(solo.de, solo.a + 1) : renglones(linea);
   const cruce = linea === 3 && !solo ? filas.findIndex(([n]) => n === CRUCE) : -1;
   // En qué renglón va un camión de este mapa; null si va por el ramal.
@@ -33,6 +34,8 @@ export function MapaLinea({ linea, lista, marcas = [], mio, solo }: { solo?: Rec
   const punto = (key: string, n: string, cx: number, cy: number) => { const yo = marcas.includes(n), d = yo ? 18 : 12; return (
     <View key={key} style={{ position: 'absolute', left: cx - d / 2, top: cy - d / 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: c.linea(linea), backgroundColor: yo ? AMARILLO : c.fondo }} />); };
   const letra = (n: string) => ({ fontSize: 15, color: c.tinta, fontWeight: marcas.includes(n) ? '800' as const : '400' as const });
+  // Cuántas alimentadoras salen de ahí; tocarlo abre cuáles.
+  const ali = (n: string) => { const id = `${linea}|${n}`, k = alEstacion ? enEstacion(id).length : 0; return k ? <Text accessibilityRole="link" accessibilityLabel={`${k} alimentadora${k > 1 ? 's' : ''} en ${n}`} onPress={() => alEstacion!(id)} style={{ fontSize: 14, fontWeight: '600', color: c.linea(ALIM), textDecorationLine: 'underline' }}>{`${k} alimentadora${k > 1 ? 's' : ''}`}</Text> : null; };
   const lugar = (v: Camion) => {
     const n = renglon(v), lado = v.sentido ? 0 : 66;
     if (n !== null) return { left: lado, top: entre(y, n) - 11 };
@@ -52,7 +55,7 @@ export function MapaLinea({ linea, lista, marcas = [], mio, solo }: { solo?: Rec
           <View key={i} style={{ position: 'absolute', left: 0, right: 0, top: y[i] - alto[i] / 2, height: alto[i], justifyContent: 'center', paddingLeft: 104 }}>
             {([1, 0] as const).filter((k) => f[k] !== null && (k || par[i])).map((k) => punto(`p${k}`, f[k]!, x(i, k), alto[i] / 2))}
             {([1, 0] as const).filter((k) => f[k] !== null && (k || par[i])).map((k) => (
-              <Text key={k} numberOfLines={1} style={letra(f[k]!)}>{f[k]}{par[i] && <Text style={{ fontSize: 13, fontWeight: '400', color: c.suave }}>  {f[1 - k] === null ? 'solo a' : 'a'} {sentido(serv, k).hacia}</Text>}</Text>))}
+              <Text key={k} numberOfLines={1} style={letra(f[k]!)}>{f[k]}{par[i] && <Text style={{ fontSize: 13, fontWeight: '400', color: c.suave }}>  {f[1 - k] === null ? 'solo a' : 'a'} {sentido(serv, k).hacia}</Text>}{!par[i] && !!ali(f[k]!) && <Text>{'   '}{ali(f[k]!)}</Text>}</Text>))}
           </View>))}
         {cruce >= 0 && RAMAL.slice(1).map(([n], i) => (
           <View key={n} style={{ position: 'absolute', left: 0, right: 0, top: yr[i + 1] - ALTO / 2, height: ALTO, justifyContent: 'center', paddingLeft: 104 + LADO }}>

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { esAlimentadora } from './alimentadoras';
 import { avisarBajada, prepararAvisos, quitarAviso } from './avisos';
 import { cuandoAvisar, decidir, faltan, type Lectura, type Punto, type Viaje } from './linea';
 import { sentido, type Candidata } from './red';
@@ -49,7 +50,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TAREA, async ({
     if (e.viaje.avisarA && falta <= e.viaje.avisarA) {
       delete e.viaje.avisarA;
       await guardar(e); // antes de usar la red, para no avisar dos veces
-      await avisarBajada(e.viaje.parada, falta).catch(() => {});
+      await avisarBajada(e.viaje.parada, falta, esAlimentadora(e.viaje.linea) ? 'parada' : undefined).catch(() => {});
     }
     try {
       await servidor.compartir(e.viaje.id, e.viaje.linea, e.viaje.sentido, d.metros);

@@ -2,12 +2,16 @@ import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text as RNText, TextInput as RNTextInput, useColorScheme, View, type TextInputProps, type TextProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Camion } from './linea';
-import { numero } from './red';
+import { alimentadora, RUTAS } from './alimentadoras';
+import { nombre, numero } from './red';
 
 export const TINTA = '#111a3d', AMARILLO = '#ffdf5d';
 // Fondo de cada línea (con texto blanco encima) y su versión para dibujar sobre lo oscuro.
 export const COLOR: Record<number, string> = { 1: '#1c3fc4', 2: '#b8410f', 3: '#0b7a53', 4: '#7a2aa8', 5: '#0b7a53' };
 const CLARO: Record<number, string> = { 1: '#a9baff', 2: '#ffb394', 3: '#7fd8b5', 4: '#dcb8ff', 5: '#7fd8b5' };
+// Todas las alimentadoras van del mismo color: de un vistazo se ve si te toca una o una línea.
+export const ALIM = 1000;
+for (const n of [ALIM, ...RUTAS.map((r) => r.id)]) { COLOR[n] = '#a3195b'; CLARO[n] = '#ffa9cc'; }
 export const PREGUNTAS = [
   { tipo: 'lleno', texto: '¿Qué tan lleno va?', op: ['Hay asientos', 'De pie, pero cabes', 'Va lleno'] },
   { tipo: 'clima', texto: '¿Cómo está el clima adentro?', op: ['Fresco', 'Normal', 'Es un horno'] },
@@ -50,8 +54,8 @@ export const useTema = () => (useColorScheme() === 'dark' ? NOCHE : DIA);
 export const Franja = ({ linea }: { linea: number }) => <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: useSafeAreaInsets().top, backgroundColor: COLOR[linea] }} />;
 
 export function Chip({ linea: l, lado = 34 }: { linea: number; lado?: number }) {
-  const { s } = useTema(), linea = numero(l);
-  return <View style={[s.chip, { width: lado, height: lado, backgroundColor: COLOR[linea] }]} accessibilityLabel={`Línea ${linea}`}><Text style={[s.chipT, { fontSize: lado * 0.53 }]}>{linea}</Text></View>;
+  const { s } = useTema(), linea = numero(l), clave = alimentadora(l)?.clave;
+  return <View style={[s.chip, clave ? { minWidth: lado * 1.7, paddingHorizontal: 6 } : { width: lado }, { height: lado, backgroundColor: COLOR[linea] }]} accessibilityLabel={nombre(l)}><Text style={[s.chipT, { fontSize: lado * (clave ? 0.45 : 0.53) }]}>{clave ?? linea}</Text></View>;
 }
 
 /** Con `linea` es el botón principal, del color de esa línea. */

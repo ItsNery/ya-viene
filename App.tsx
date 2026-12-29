@@ -9,12 +9,14 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { Conectar } from './src/Conectar';
 import { Elegir } from './src/Elegir';
 import { Escena } from './src/Escena';
-import { Lineas } from './src/Lineas';
+import { Lineas, type Vista } from './src/Lineas';
+import { abreEn, deGuardadas, Fila, misma, ParadasRuta, paraGuardar, RutaAbierta, tituloDe, type Abierta } from './src/Rutas';
 import { MapaLinea } from './src/MapaLinea';
 import { Flotante, Reportes } from './src/Reportes';
 import { deTuViaje, type Reporte } from './src/tiposReporte';
+import { enEstacion, esAlimentadora, rango } from './src/alimentadoras';
 import { faltan, indice, llegada, minutos, porDonde, type Camion } from './src/linea';
-import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, numero, parada, planear, recorte, rumbo, rutaDesde, sentido, sirven, velBase, CICLO, yaCiclo, type Candidata, type Medidos, type Parada, type Tramo } from './src/red';
+import { aPie, caminata, detectar, duracion, hayServicio, HORARIO, enLinea, juntar, medidosDe, nombre, numero, parada, paradaCercana, planear, recorte, rumbo, rutaDesde, sentido, sirven, velBase, CICLO, yaCiclo, type Candidata, type Medidos, type Parada, type Tramo } from './src/red';
 import * as servidor from './src/servidor';
 import * as version from './src/version';
 import { Franja, Boton, Chip, COLOR, Etiquetas, gente, PREGUNTAS, Text, texto, useTema } from './src/ui';
@@ -26,12 +28,12 @@ const TITULO = { de: '¿Dónde estás?', a: '¿A dónde vas?', casa: '¿Qué par
 const redondo = (m: number) => Math.max(10, Math.round(m / 10) * 10);
 const FIN = { llegaste: 'Llegaste', saliste: 'Te alejaste de la ruta', bajaste: 'Te bajaste' };
 
-function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues }: { reportes: Reporte[]; dondeSube: (t: Tramo | null) => void; nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
+function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, medidos, nueva, despues, mias, abrir }: { mias: Abierta[]; abrir: (x: Abierta) => void; reportes: Reporte[]; dondeSube: (t: Tramo | null) => void; nueva: string | null; despues: () => void; medidos: Medidos; lista: Camion[]; bajado: number; ahora: number; viaje: Estado | null; refrescar: () => Promise<void> }) {
   const { s, c } = useTema(), arriba = useSafeAreaInsets().top;
   const [de, setDe] = useState<Parada>(parada('1|18 Poniente')!), [a, setA] = useState<Parada>(parada('1|Universidad Tecnológica')!);
   const [elige, setElige] = useState<null | 'de' | 'a' | Lugar>(null), [dudas, setDudas] = useState<Candidata[]>([]);
   const [resp, setResp] = useState<string[]>([]), [error, setError] = useState(''), [ocupado, setOcupado] = useState(false);
-  const [lugares, setLugares] = useState<Partial<Record<Lugar, string>>>({}), [editar, setEditar] = useState(false), [cerca, setCerca] = useState(false), [paso, setPaso] = useState<number | null>(null), [completa, setCompleta] = useState(false);
+  const [lugares, setLugares] = useState<Partial<Record<Lugar, string>>>({}), [editar, setEditar] = useState(false), [cerca, setCerca] = useState(false), [paso, setPaso] = useState<number | null>(null), [completa, setCompleta] = useState(false), [alim, setAlim] = useState(false);
   const actual = useRef({ de, a, viaje, elige }); actual.current = { de, a, viaje, elige };
   const tocada = useRef(0); // última vez que la ruta cambió, a mano o sola
   const acomodar = async (y?: Parada) => {
@@ -53,6 +55,7 @@ function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, me
     const o = AppState.addEventListener('change', (e) => { if (e === 'active' && Date.now() - tocada.current > 20 * 60000) acomodar(); });
     return () => o.remove();
   }, []);
+  useEffect(() => { setResp([]); }, [viaje?.viaje.id]);
   const tramos = useMemo(() => planear(de, a), [de, a]);
 
   const ruta = (x: Parada, y: Parada) => { tocada.current = Date.now(); setCerca(false); setDe(x); setA(y); setDudas([]); setError(''); AsyncStorage.setItem('ruta2', JSON.stringify([x.id, y.id])); };
@@ -86,15 +89,16 @@ function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, me
     .map((c) => ({ c, meta: sube.metros, seg: llegada({ ...c, hace: c.hace + viejo }, sube.metros, medidosDe(medidos, s.linea, s.sentido), velBase(s.linea)) })))
     .filter((x): x is { c: Camion; meta: number; seg: number } => x.seg !== null).sort((x, y) => x.seg - y.seg);
   const en = viaje && !viaje.fin ? viaje : null, v = en?.viaje;
+  const ali = !!v && esAlimentadora(v.linea), son = ali ? 'parada' : 'estación', varias = ali ? 'paradas' : 'estaciones';
   const falta = en && v ? faltan(en.metros, v.destino, sentido(v.linea, v.sentido).estaciones) : 0;
   const mio = en && v && lista.filter((c) => c.sentido === v.sentido).map((c) => ({ c, m: enLinea(c, v.linea) })).filter((x): x is { c: Camion; m: number } => x.m !== null).sort((x, y) => Math.abs(x.m - en.metros) - Math.abs(y.m - en.metros))[0]?.c;
   const pregunta = PREGUNTAS.find((p) => !resp.includes(p.tipo)), hayReportes = !!mio && PREGUNTAS.some((p) => mio.reportes[p.tipo]);
   const donde = (c: Camion) => porDonde(c.metros, sentido(c.linea, c.sentido).estaciones);
   const dura = `${Math.max(1, Math.round(duracion(tramos ?? [], medidos) / 60))} min`, faltaCamion = vienen[0] && t ? faltan(vienen[0].c.metros, vienen[0].meta, sentido(vienen[0].c.linea, vienen[0].c.sentido).estaciones) : 0;
   const cerrado = !!t && !vienen[0] && !hayServicio(t.linea, ahora);
-  const grande = en && v ? minutos(llegada({ metros: en.metros, hace: 0, velocidad: mio?.velocidad ?? null }, v.destino, medidosDe(medidos, v.linea, v.sentido), velBase(v.linea)) ?? 0) : !t ? 'A pie' : vienen[0] ? minutos(vienen[0].seg) : cerrado ? `${HORARIO[t.linea][0]}:00` : dura;
+  const grande = en && v ? (ali ? rango : minutos)(llegada({ metros: en.metros, hace: 0, velocidad: mio?.velocidad ?? null }, v.destino, medidosDe(medidos, v.linea, v.sentido), velBase(v.linea)) ?? 0) : !t ? 'A pie' : vienen[0] ? minutos(vienen[0].seg) : cerrado ? `${HORARIO[t.linea][0]}:00` : dura;
   const rotulo = v || !t || vienen[0] ? '' : cerrado ? `La Línea ${numero(t.linea)} empieza a las` : 'Tu viaje dura unos';
-  const detalle = v ? `para ${v.parada}. ${falta === 1 ? 'Falta 1 estación' : `Faltan ${falta} estaciones`}.`
+  const detalle = v ? `para ${v.parada}. ${falta === 1 ? `Falta 1 ${son}` : `Faltan ${falta} ${varias}`}.`
     : !t ? 'Esas dos paradas están a unos pasos.'
     : vienen[0] ? `${donde(vienen[0].c)}, ${faltaCamion > 1 ? `le faltan ${faltaCamion} estaciones` : faltaCamion ? 'le falta 1 estación' : 'ya casi llega'}. ${gente(vienen[0].c.personas)}.`
     : cerrado ? `Corre de ${HORARIO[t.linea][0]}:00 a ${HORARIO[t.linea][1]}:00. Tu viaje dura unos ${dura}.`
@@ -113,13 +117,16 @@ function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, me
   const est = v ? sentido(v.linea, v.sentido).estaciones : vienen[0] ? sentido(vienen[0].c.linea, vienen[0].c.sentido).estaciones : [], meta = v ? v.destino : vienen[0]?.meta ?? 0, va = en ? en.metros : vienen[0]?.c.metros;
   const linea = numero(v?.linea ?? t?.linea ?? 1), lejos = va === undefined ? null : Math.max(0, indice(meta, est) - indice(va, est)), lleno = (en ? mio || undefined : vienen[0]?.c)?.reportes.lleno?.valor;
   // El mapa de tu viaje: solo tu tramo, con el camión que viene si ya anda cerca.
-  const recorta = en && v ? recorte(v.linea, v.sentido, v.parada, undefined, en.metros) : t ? recorte(vienen[0]?.c.linea ?? t.linea, t.sentido, t.baja.nombre, t.sube.nombre, vienen[0]?.c.metros) : undefined;
+  const recorta = en && v ? ali ? undefined : recorte(v.linea, v.sentido, v.parada, undefined, en.metros) : t ? recorte(vienen[0]?.c.linea ?? t.linea, t.sentido, t.baja.nombre, t.sube.nombre, vienen[0]?.c.metros) : undefined;
   const corto = completa ? undefined : recorta, enTotal = viejo > 90 ? 0 : lista.filter((x) => numero(x.linea) === linea).length;
   const lejosT = <Text style={s.suave}>A tu camión le faltan {faltaCamion} estaciones para {t?.sube.nombre}.</Text>;
   const parado = v ? null : t ?? null, cual = parado && `${parado.linea}|${parado.sentido}|${parado.sube.nombre}`;
   useEffect(() => { dondeSube(parado); }, [cual]);
   // Tras un transbordo, propone seguir desde donde te dejó el camión.
-  const dejo = viaje?.fin === 'llegaste' ? parada(`${numero(viaje.viaje.linea)}|${viaje.viaje.parada}`) : undefined;
+  const dejo = viaje?.fin !== 'llegaste' ? undefined : !esAlimentadora(viaje.viaje.linea) ? parada(`${numero(viaje.viaje.linea)}|${viaje.viaje.parada}`) : (() => {
+    const e = sentido(viaje.viaje.linea, viaje.viaje.sentido).estaciones.find((x) => x.metros === viaje.viaje.destino), x = e && paradaCercana([e.lat, e.lon]);
+    return x && x.d < 300 ? x.q : undefined;
+  })(), conectan = v ? [] : enEstacion(a.id), vivo = { lista, viejo, medidos };
   const sigue = dejo && dejo.id !== a.id && planear(dejo, a) ? dejo : undefined;
 
   const caja = (k: 'de' | 'a') => { const p = k === 'de' ? de : a; return (
@@ -133,7 +140,7 @@ function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, me
   return (
     <View style={{ flex: 1 }}><ScrollView contentContainerStyle={{ paddingBottom: 70 }}>
       <View style={[s.cabeza, { backgroundColor: COLOR[linea], paddingTop: arriba + 14 }]}>
-        <Text style={s.marca}>{v ? `Línea ${numero(v.linea)} hacia ${sentido(v.linea, v.sentido).hacia}` : 'Ya viene'}</Text>
+        <Text style={s.marca}>{v ? `${nombre(v.linea)} hacia ${sentido(v.linea, v.sentido).hacia}` : 'Ya viene'}</Text>
         {!v && <>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 12 }}>
             {caja('de')}
@@ -189,11 +196,17 @@ function Viaje({ reportes, dondeSube, lista, bajado, ahora, viaje, refrescar, me
             <Text style={s.sigN}>{minutos(seg)}</Text>
             <View style={{ flex: 1 }}><Text style={[s.txt, { fontWeight: '800' }]}>{donde(c)}</Text><Text style={[s.suave, { marginBottom: 6 }]}>{gente(c.personas)}.</Text><Etiquetas c={c} /></View></View>)}
         </>}
+        {!v && mias.length > 0 && <View style={{ marginTop: 18 }}><Text style={[s.h2, { marginBottom: 8 }]}>Tus alimentadoras</Text>
+          {mias.map((x) => { const y = tituloDe(x); return <Fila key={`${x.id}|${x.sentido}|${x.sube}|${x.baja}`} {...y} {...{ x, vivo, abrir }} />; })}</View>}
+        {conectan.length > 0 && <View style={{ marginTop: 18 }}><Boton centro t={alim ? 'Ocultar alimentadoras' : `${conectan.length === 1 ? 'Hay 1 alimentadora' : `Hay ${conectan.length} alimentadoras`} en ${a.nombre}`} onPress={() => setAlim(!alim)} />
+          {alim && <View style={{ marginTop: 10 }}>{conectan.map((r) => <Fila key={r.id} r={r} x={abreEn(r, [a.lat, a.lon])} {...{ vivo, abrir }} />)}</View>}</View>}
+        {v && ali ? <><Text style={[s.h2, { marginTop: 22 }]}>Lo que te falta</Text>
+          <ParadasRuta s={sentido(v.linea, v.sentido)} {...(() => { const e = sentido(v.linea, v.sentido).estaciones, baja = e.findIndex((x) => x.metros === v.destino), a = baja < 0 ? e.length - 1 : baja; return { de: Math.min(a, Math.floor(indice(en!.metros, e))), a, marcas: [a] }; })()} lista={viejo > 90 ? [] : lista} mio={mio?.id} /></> : <>
         <Text style={[s.h2, { marginTop: 22 }]}>{corto ? `Tu tramo de la Línea ${linea}` : `Línea ${linea} en este momento`}</Text>
         {corto?.lejos && !t?.sentido && lejosT}
         <MapaLinea linea={linea} solo={corto} lista={viejo > 90 ? [] : lista} marcas={v ? [v.parada] : [t?.sube.nombre, t?.baja.nombre].filter((x) => x !== undefined)} mio={(en ? mio || undefined : vienen[0]?.c)?.id} />
         {corto?.lejos && !!t?.sentido && lejosT}
-        {recorta && <Boton centro style={{ marginTop: 8 }} t={completa ? 'Ver solo tu tramo' : `Ver la línea completa${enTotal ? `, ${enTotal === 1 ? '1 camión' : `${enTotal} camiones`}` : ''}`} onPress={() => setCompleta(!completa)} />}
+        {recorta && <Boton centro style={{ marginTop: 8 }} t={completa ? 'Ver solo tu tramo' : `Ver la línea completa${enTotal ? `, ${enTotal === 1 ? '1 camión' : `${enTotal} camiones`}` : ''}`} onPress={() => setCompleta(!completa)} />}</>}
         <Text style={[s.suave, { marginTop: 22 }]}>App no oficial, en pruebas. Los tiempos son estimados.</Text>
       </View>
       {elige && <Elegir titulo={TITULO[elige]} gps={elige !== 'a'} cerrar={() => setElige(null)} listo={elegida} />}
@@ -207,6 +220,10 @@ function Principal() {
   const [sube, dondeSube] = useState<Tramo | null>(null), [reportes, setReportes] = useState<Reporte[]>([]), visto = useRef(0);
   const verReportes = useCallback(async () => { visto.current = Date.now(); try { setReportes(await servidor.reportesParada()); } catch { visto.current = 0; } }, []);
   const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<'viaje' | 'lineas'>('viaje');
+  const [vista, ver] = useState<Vista>({ linea: 1 }), [abierta, setAbierta] = useState<(Abierta & { desde: 'viaje' | 'lineas' }) | null>(null), [mias, setMias] = useState<Abierta[]>([]);
+  useEffect(() => { AsyncStorage.getItem('alimentadoras').then((x) => { if (x) setMias(deGuardadas(JSON.parse(x))); }).catch(() => {}); }, []);
+  const abrir = useCallback((x: Abierta) => { setAbierta((y) => ({ ...x, desde: y?.desde ?? tab })); setTab('lineas'); }, [tab]), cerrar = useCallback(() => { if (abierta) setTab(abierta.desde); setAbierta(null); }, [abierta]);
+  const guardar = () => { if (!abierta) return; const { desde, ...x } = abierta, l = mias.some((y) => misma(y, x)) ? mias.filter((y) => !misma(y, x)) : [...mias, x]; setMias(l); AsyncStorage.setItem('alimentadoras', JSON.stringify(paraGuardar(l))); };
   const [lista, setLista] = useState<Camion[]>([]), [bajado, setBajado] = useState(0), [ahora, setAhora] = useState(Date.now()), [viaje, setViaje] = useState<Estado | null>(null);
   useEffect(() => { servidor.conexion().then((c) => setListo(!!c)); revivir().catch(() => {}); }, []);
   const refrescar = useCallback(async () => {
@@ -228,17 +245,18 @@ function Principal() {
   }, [listo, refrescar]);
   if (listo === null) return null;
   if (!listo) return <Conectar listo={() => setListo(true)} />;
-  const conectado = ahora - bajado < 90000;
+  const conectado = ahora - bajado < 90000, vivo = { lista, viejo: (ahora - bajado) / 1000, medidos }, enViaje = !!viaje && !viaje.fin;
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, dondeSube }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
-        {tab === 'lineas' && <View style={{ flex: 1 }}><Lineas lista={conectado ? lista : []} conectado={conectado} reportes={conectado ? reportes : []} /></View>}
-        <Flotante tramo={sube} viajando={!!viaje && !viaje.fin} reportes={conectado ? reportes : []} refrescar={verReportes} />
+        <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, dondeSube, mias, abrir }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
+        {tab === 'lineas' && <View style={{ flex: 1 }}>{abierta ? <RutaAbierta key={abierta.id} x={abierta} {...{ vivo, abrir, cerrar, guardar }} ocupada={enViaje} guardada={mias.some((y) => misma(y, abierta))} arranco={async () => { await refrescar(); setAbierta(null); setTab('viaje'); }} />
+          : <Lineas {...{ vista, ver, abrir, vivo, conectado }} reportes={conectado ? reportes : []} />}</View>}
+        {!(abierta && tab === 'lineas') && <Flotante tramo={sube} viajando={enViaje} reportes={conectado ? reportes : []} refrescar={verReportes} />}
       </View>
       <SafeAreaView edges={['bottom']} style={s.tabs}>
         {([['viaje', 'Viaje'], ['lineas', 'Líneas']] as const).map(([k, n]) => (
-          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => setTab(k)} style={s.tab}><Text style={[s.tabT, tab === k && { color: c.linea(1), fontWeight: '800' }]}>{n}</Text></Pressable>))}
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => { if (k === 'lineas' && tab === k) setAbierta(null); setTab(k); }} style={s.tab}><Text style={[s.tabT, tab === k && { color: c.linea(1), fontWeight: '800' }]}>{n}</Text></Pressable>))}
       </SafeAreaView>
     </View>
   );

@@ -18,9 +18,9 @@ export async function prepararAvisos(): Promise<boolean> {
   } catch { return false; }
 }
 
-export const avisarBajada = (parada: string, falta: number) => Notifications.scheduleNotificationAsync({
+export const avisarBajada = (parada: string, falta: number, que = 'estación') => Notifications.scheduleNotificationAsync({
   identifier: 'bajada', // el mismo siempre: si se repite, se reemplaza
-  content: { title: `Bajas en ${parada}`, body: falta <= 1 ? 'Es la próxima estación.' : `Faltan ${falta} estaciones.`, sound: true, color: '#1c3fc4' },
+  content: { title: `Bajas en ${parada}`, body: falta <= 1 ? `Es la próxima ${que}.` : `Faltan ${falta} ${que === 'parada' ? 'paradas' : 'estaciones'}.`, sound: true, color: '#1c3fc4' },
   trigger: Platform.OS === 'android' ? { channelId: CANAL } : null,
 });
 export const quitarAviso = () => Notifications.dismissNotificationAsync('bajada').catch(() => {});

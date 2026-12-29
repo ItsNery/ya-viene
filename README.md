@@ -6,7 +6,7 @@ La mantenemos los mismos usuarios del RUTA de Puebla. Te subes, tocas un botón 
 
 ![Cuatro pantallas de la app: con un camión en camino, compartiendo desde arriba, la pestaña de líneas y el modo oscuro](docs/pantallas.png)
 
-Funciona con las 4 líneas, en los dos sentidos y con transbordos, incluido el servicio a Alpha de la Línea 3, que desde el 30 de diciembre de 2026 es un ciclo entre Alpha y 16 de Septiembre. No es una app oficial del RUTA.
+Funciona con las 4 líneas, en los dos sentidos y con transbordos, incluido el servicio a Alpha de la Línea 3, que desde el 30 de diciembre de 2026 es un ciclo entre Alpha y 16 de Septiembre. También trae las 36 alimentadoras e integradoras. No es una app oficial del RUTA.
 
 ## Descárgala
 Por ahora solo hay para Android (7 en adelante, 64 bits).
@@ -24,6 +24,8 @@ Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a 
 
 Desde la parada también puedes avisar, con el botón flotante **Reportar o ayuda**: si acaba de pasar uno, si pasó y no se paró, si llevas mucho esperando, si la estación está cerrada o si hay desvío o tráfico. Los avisos caducan solos, entre 15 minutos y 2 horas. Ahí mismo están los teléfonos de emergencias y del RUTA, también cuando ya vas arriba.
 
+**Alimentadoras:** en la pestaña Líneas, toca **Alimentadoras**. Salen primero las que pasan cerca de ti, y puedes buscar la tuya por colonia, calle, estación o número. Al abrir una ves en cuánto llega a tu parada, cuáles otras te sirven y su recorrido, y ahí mismo la compartes con **Ya me subí**. Si la usas diario, guárdala y te sale en Viaje. Como van entre el tráfico, el tiempo es un rango.
+
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
 
@@ -31,7 +33,7 @@ No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe 
 
 **Lo que sí conservamos son sumas de todos los viajes juntos**, para calcular mejor los tiempos y saber qué estaciones se usan más: cuánto tarda el camión en cada tramo, cada cuánto pasa y cuánta gente sube o baja en cada estación, por mes y hora. Ahí no queda tu recorrido, ni quién lo hizo, ni que la persona que subió en una estación es la misma que bajó en otra. Tampoco publicamos conteos de menos de 10 personas.
 
-Casa, Trabajo y tu última ruta se quedan en tu celular. Tampoco se van en el respaldo de Google.
+Casa, Trabajo, tu última ruta y tus alimentadoras se quedan en tu celular. Tampoco se van en el respaldo de Google.
 
 Para que no digas que no te avisamos:
 
@@ -49,6 +51,8 @@ Está en pruebas, así que tómala con calma:
 
 - Los tiempos son estimados. Empiezan con una velocidad supuesta y se afinan solos con los viajes que se van compartiendo.
 - Si nadie comparte, no hay camión que ver. Pásala a quien use el RUTA.
+- El buscador de viajes solo combina las 4 líneas; las alimentadoras se consultan aparte. RUTA no publica sus horarios, y desde ellas todavía no se puede reportar.
+- Muchas paradas de alimentadora no tienen nombre oficial. Les pusimos el de la esquina, y alguna puede estar mal.
 - El ramal a Limones de la Línea 2 todavía no está.
 - Si van dos camiones pegados, se ven como uno.
 - Le ponemos límites a los camiones falsos, pero alguien muy necio todavía podría colar uno.
@@ -60,7 +64,7 @@ Está en pruebas, así que tómala con calma:
 ## Es libre
 El código es tuyo también: úsalo, cámbialo o llévatelo a otra ciudad. Tiene [licencia MIT](LICENSE), que solo pide conservar el aviso de autoría. Si quieres meterle mano, empieza por [DESARROLLO.md](DESARROLLO.md).
 
-Los trazos y las paradas no son nuestros. Vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y la licencia MIT no los cubre. Su página no dice bajo qué condiciones se pueden reutilizar. Nosotros simplificamos los trazos y corregimos algunos nombres.
+Los trazos y las paradas no son nuestros. Vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y la licencia MIT no los cubre. Su página no dice bajo qué condiciones se pueden reutilizar. Nosotros simplificamos los trazos y corregimos algunos nombres. Las esquinas de las alimentadoras salen de [Overture Maps](https://overturemaps.org) y © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL.
 
 La letra es [Figtree](https://github.com/erikdkennedy/figtree), con licencia [OFL](assets/fuentes/LICENSE).
 
