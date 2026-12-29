@@ -6,7 +6,7 @@ La mantenemos los mismos usuarios del RUTA de Puebla. Te subes, tocas un botón 
 
 ![Cuatro pantallas de la app: con un camión en camino, compartiendo desde arriba, reportar desde la parada y la pestaña de líneas en modo oscuro](docs/pantallas.png)
 
-Funciona con las 4 líneas, en los dos sentidos y con transbordos, incluido el servicio a Alpha de la Línea 3, que desde el 30 de diciembre de 2026 es un ciclo entre Alpha y 16 de Septiembre. También trae las 36 alimentadoras e integradoras. No es una app oficial del RUTA.
+Funciona con las 4 líneas, en los dos sentidos y con transbordos, incluido el servicio Valsequillo-Alpha de la Línea 3. También trae las 36 alimentadoras e integradoras. No es una app oficial del RUTA.
 
 ## Descárgala
 Por ahora solo hay para Android (7 en adelante, 64 bits).

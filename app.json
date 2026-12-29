@@ -27,7 +27,7 @@
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
-      "versionCode": 16,
+      "versionCode": 17,
       "allowBackup": false
     },
     "plugins": [
