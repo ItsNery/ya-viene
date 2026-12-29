@@ -25,7 +25,7 @@ export function Lineas({ vista, ver, abrir, vivo, conectado, reportes }: { vista
             </Pressable>); })}
         </View>
         <Text style={s.marca}>{ali ? 'Alimentadoras' : `Línea ${linea}`}</Text>
-        <Text style={[s.det, { marginTop: -10 }]}>{ali ? p ? `Las que salen de ${p.nombre}, en la Línea ${p.linea}.` : 'Las rutas que te acercan a las líneas, entre el tráfico.' : <>{sentido(linea, 1).hacia} a {sentido(linea, 0).hacia}{linea !== 3 ? '' : CICLO ? ', y ciclo de Alpha a 16 de Septiembre' : ' y a Alpha'}</>}</Text>
+        <Text style={[s.det, { marginTop: -10 }]}>{ali ? p ? `Las que salen de ${p.nombre}, en la Línea\u00a0${p.linea}.` : 'Las rutas que te acercan a las líneas, entre el tráfico.' : <>{sentido(linea, 1).hacia} a {sentido(linea, 0).hacia}{linea !== 3 ? '' : CICLO ? ', y ciclo de Alpha a 16 de Septiembre' : ' y a Alpha'}</>}</Text>
         {!ali && <View style={[s.fila, { marginTop: -4 }]}><Dato cabeza icono="reloj" t={`${abren}:00 a ${cierra}:00`} />{conectado && <Dato cabeza icono="senal" t={van.length ? `${van.length} ${van.length === 1 ? 'camión compartido' : 'camiones compartidos'}` : 'Nadie comparte ahora'} />}</View>}
       </View>
       <View style={s.cuerpo}>

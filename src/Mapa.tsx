@@ -54,7 +54,7 @@ function Recorrido({ r, sentido, sube, baja, lista }: DeRuta) {
         <Layer id="ruta-parada" type="circle" minzoom={13} filter={['==', ['get', 'yo'], 0]} paint={{ 'circle-radius': 4, 'circle-color': c.fondo, 'circle-stroke-color': color, 'circle-stroke-width': 2 }} />
         <Layer id="ruta-parada-nombre" type="symbol" minzoom={15} filter={['==', ['get', 'yo'], 0]} layout={{ ...letra, 'text-size': 13 }} paint={{ 'text-color': c.tinta, 'text-halo-color': c.fondo, 'text-halo-width': 2 }} />
         <Layer id="ruta-tuya" type="circle" filter={['==', ['get', 'yo'], 1]} paint={{ 'circle-radius': 7, 'circle-color': AMARILLO, 'circle-stroke-color': color, 'circle-stroke-width': 3 }} />
-        <Layer id="ruta-tuya-nombre" type="symbol" filter={['==', ['get', 'yo'], 1]} layout={{ ...letra, 'text-size': 15 }} paint={{ 'text-color': c.tinta, 'text-halo-color': c.fondo, 'text-halo-width': 2 }} />
+        <Layer id="ruta-tuya-nombre" type="symbol" filter={['==', ['get', 'yo'], 1]} layout={{ ...letra, 'text-variable-anchor': ['bottom', 'top', 'right', 'left'] as any, 'text-size': 15 }} paint={{ 'text-color': c.tinta, 'text-halo-color': c.fondo, 'text-halo-width': 2 }} />
       </GeoJSONSource>
       <GeoJSONSource id="ruta-camiones" data={van}>
         <Layer id="ruta-camion" type="circle" paint={{ 'circle-radius': 10, 'circle-color': COLOR[r.id], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 }} />
