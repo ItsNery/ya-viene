@@ -34,8 +34,8 @@ export function MapaLinea({ linea, lista, marcas = [], mio, solo, alEstacion }: 
   const punto = (key: string, n: string, cx: number, cy: number) => { const yo = marcas.includes(n), d = yo ? 18 : 12; return (
     <View key={key} style={{ position: 'absolute', left: cx - d / 2, top: cy - d / 2, width: d, height: d, borderRadius: d / 2, borderWidth: 2, borderColor: c.linea(linea), backgroundColor: yo ? AMARILLO : c.fondo }} />); };
   const letra = (n: string) => ({ fontSize: 15, color: c.tinta, fontWeight: marcas.includes(n) ? '800' as const : '400' as const });
-  // Cuántas alimentadoras salen de ahí; tocarlo abre cuáles.
-  const ali = (n: string) => { const id = `${linea}|${n}`, k = alEstacion ? enEstacion(id).length : 0; return k ? <Text accessibilityRole="link" accessibilityLabel={`${k} alimentadora${k > 1 ? 's' : ''} en ${n}`} onPress={() => alEstacion!(id)} style={{ fontSize: 14, fontWeight: '600', color: c.linea(ALIM), textDecorationLine: 'underline' }}>{`${k} alimentadora${k > 1 ? 's' : ''}`}</Text> : null; };
+  // Cuántas alimentadoras salen de ahí; tocarlo abre cuáles. Con un nombre largo no cabe la palabra completa.
+  const ali = (n: string) => { const id = `${linea}|${n}`, k = alEstacion ? enEstacion(id).length : 0; return k ? <Text accessibilityRole="link" accessibilityLabel={`${k} alimentadora${k > 1 ? 's' : ''} en ${n}`} onPress={() => alEstacion!(id)} style={{ fontSize: 14, fontWeight: '600', color: c.linea(ALIM), textDecorationLine: 'underline' }}>{n.length > 18 ? `${k} alim.` : `${k} alimentadora${k > 1 ? 's' : ''}`}</Text> : null; };
   const lugar = (v: Camion) => {
     const n = renglon(v), lado = v.sentido ? 0 : 66;
     if (n !== null) return { left: lado, top: entre(y, n) - 11 };

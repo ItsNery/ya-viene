@@ -4,7 +4,7 @@ import test from 'node:test';
 import { enEstacion, RUTAS } from '../src/alimentadoras';
 import { junto, salen, tocado } from '../src/enMapa';
 import { distancia, puntoEn, type Camion } from '../src/linea';
-import { ANDENES, CAJA, centroPara, enCaja, encuadre, estilo, recorridos, red } from '../src/mapaEstilo';
+import { ANDENES, CAJA, centroPara, claves, enCaja, encuadre, estilo, recorridos, red } from '../src/mapaEstilo';
 import { PARADAS, SENTIDOS } from '../src/red';
 import { enParada, type Reporte } from '../src/tiposReporte';
 
@@ -88,4 +88,10 @@ test('las alimentadoras se dibujan completas y con su clave', () => {
   assert.ok(x.features.every((f) => f.properties.n && f.geometry.coordinates.length > 1 && f.geometry.coordinates.every(([lon, lat]) => enCaja([lat, lon]))));
   assert.deepEqual([...new Set(recorridos(enEstacion('1|Juárez-Serdán')).features.map((f) => f.properties.n))], ['A6', 'A6A', 'A9']);
   assert.deepEqual(recorridos([]).features, []);
+});
+test('las claves de las alimentadoras no caen sobre las líneas ni sus estaciones, y no falta ninguna', () => {
+  const x = claves(RUTAS).features, faltan = RUTAS.filter((r) => !x.some((f) => f.properties.n === r.clave)).map((r) => r.clave);
+  assert.deepEqual(faltan, []);
+  const puntos = x.flatMap((f) => f.geometry.coordinates), cerca = Math.min(...puntos.map(([lon, lat]) => Math.min(...ANDENES.map((a) => distancia([lat, lon], [a.lat, a.lon])))));
+  assert.ok(cerca > 100, `una clave queda a ${Math.round(cerca)} m de una estación`);
 });

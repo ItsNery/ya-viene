@@ -7,7 +7,7 @@ import { dondeVa, tocado, type EnVivo } from './enMapa';
 import { FichaCamion, FichaEstacion } from './Ficha';
 import { Icono } from './Icono';
 import { puntoEn, type Camion, type Punto } from './linea';
-import { ANDENES, CAJA, centroPara, enCaja, encuadre, ESTACIONES, estilo, LINEAS, recorridos, red, TODO, type Anden } from './mapaEstilo';
+import { ANDENES, CAJA, centroPara, claves, enCaja, encuadre, ESTACIONES, estilo, LINEAS, recorridos, red, TODO, type Anden } from './mapaEstilo';
 import { numero, parada, type Parada } from './red';
 import type { Reporte } from './tiposReporte';
 import { ALIM, AMARILLO, COLOR, Franja, Text, TINTA, Toca, useTema } from './ui';
@@ -108,14 +108,16 @@ export function MapaRuta(x: DeRuta) {
 
 /** Las alimentadoras, abajo de las líneas: en `tenue` son todas y no compiten; si no, son las de la estación que tocaste. */
 function Alimentadoras({ rutas, tenue }: { rutas: Ruta[]; tenue: boolean }) {
-  const { c, oscuro } = useTema(), datos = useMemo(() => recorridos(rutas), [rutas]), color = c.linea(ALIM);
-  return (
+  const { c, oscuro } = useTema(), datos = useMemo(() => recorridos(rutas), [rutas]), letras = useMemo(() => claves(rutas), [rutas]), color = c.linea(ALIM);
+  return (<>
     <GeoJSONSource id="alimentadoras" data={datos}>
       <Layer id="alimentadora" type="line" beforeId="linea-borde" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': color, 'line-width': tenue ? ['interpolate', ['linear'], ['zoom'], 11, 1.5, 15, 3] as any : 4, 'line-opacity': tenue ? 0.5 : 1 }} />
+    </GeoJSONSource>
+    <GeoJSONSource id="alimentadoras-claves" data={letras}>
       <Layer id="alimentadora-clave" type="symbol" beforeId="estacion" minzoom={12} layout={{ 'symbol-placement': 'line', 'symbol-spacing': 220, 'text-field': ['get', 'n'] as any, 'text-font': ['FigtreeFuerte'], 'text-size': 13, 'text-padding': 8 }}
         paint={{ 'text-color': color, 'text-halo-color': oscuro ? '#0c1433' : '#e7ebf5', 'text-halo-width': 2.5 }} />
     </GeoJSONSource>
-  );
+  </>);
 }
 
 type Elegido = { anden: Anden } | { camion: string };

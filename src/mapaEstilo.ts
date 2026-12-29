@@ -38,6 +38,26 @@ export const ESTACIONES = { type: 'FeatureCollection' as const, features: ANDENE
 /** Los recorridos de esas alimentadoras, con su clave. */
 export const recorridos = (rutas: Ruta[]) => ({ type: 'FeatureCollection' as const, features: rutas.flatMap((r) => r.sentidos.map((s) => ({ type: 'Feature' as const, properties: { n: r.clave }, geometry: { type: 'LineString' as const, coordinates: s.traza.map(([lat, lon]) => [lon, lat]) } }))) });
 
+/** El trazo con un punto cada 80 m o menos. */
+const seguido = (t: Punto[]) => t.flatMap((b, i): Punto[] => {
+  if (!i) return [b];
+  const a = t[i - 1], n = Math.ceil(distancia(a, b) / 80);
+  return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n]);
+});
+const celda = ([lat, lon]: Punto, i = 0, j = 0) => `${Math.floor(lat / 0.0012) + i},${Math.floor(lon / 0.0012) + j}`; // unos 130 m
+let ocupadas: Set<string> | undefined;
+/** Por ahí va una línea: una clave taparía sus estaciones, o ellas a la clave. */
+export const juntoALinea = (p: Punto) => {
+  const o = (ocupadas ??= new Set(SENTIDOS.flatMap((s) => seguido(s.traza).map((x) => celda(x)))));
+  return [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => o.has(celda(p, i, j))));
+};
+/** Dónde va la clave de cada alimentadora: solo los pedazos que no van junto a una línea. */
+export const claves = (rutas: Ruta[]) => ({ type: 'FeatureCollection' as const, features: rutas.flatMap((r) => r.sentidos.flatMap((s) => {
+  const libres: Punto[][] = [[]];
+  for (const p of seguido(s.traza)) { if (!juntoALinea(p)) libres.at(-1)!.push(p); else if (libres.at(-1)!.length) libres.push([]); }
+  return libres.filter((x) => x.length > 1).map((x) => ({ type: 'Feature' as const, properties: { n: r.clave }, geometry: { type: 'LineString' as const, coordinates: x.map(([lat, lon]) => [lon, lat]) } }));
+})) });
+
 type Colores = { fondo: string; tinta: string; suave: string; linea: (n: number) => string };
 const de = (z: number, a: number, b: number) => ['interpolate', ['exponential', 1.6], ['zoom'], z, a, 18, b] as any; // ancho según el acercamiento
 /** `base` es de dónde salen las calles y las letras: adentro de la app. */
