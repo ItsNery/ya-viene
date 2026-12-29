@@ -11,6 +11,7 @@ import { Escena } from './src/Escena';
 import { Icono } from './src/Icono';
 import { Lineas, type Vista } from './src/Lineas';
 import { abreEn, deGuardadas, Fila, misma, ParadasRuta, paraGuardar, RutaAbierta, tituloDe, tramoDe, type Abierta } from './src/Rutas';
+import { Mapa } from './src/Mapa';
 import { MapaLinea } from './src/MapaLinea';
 import { Flotante, Reportes } from './src/Reportes';
 import { deTuViaje, type Reporte } from './src/tiposReporte';
@@ -25,6 +26,7 @@ import * as version from './src/version';
 import { ALIM, Franja, Boton, Campos, Chip, COLOR, Dato, Etiquetas, Loseta, Paso, Pill, Nota, PREGUNTAS, Text, texto, Toca, useTema } from './src/ui';
 import { leer, olvidar, revivir, subir, terminar, ubicar, ubicarCallado, type Estado } from './src/viaje';
 
+type Tab = 'viaje' | 'mapa' | 'lineas';
 type Lugar = 'casa' | 'trabajo';
 const LUGARES = [['casa', 'Casa'], ['trabajo', 'Trabajo']] as const;
 const TITULO = { de: '¿Dónde estás?', a: '¿A dónde vas?', casa: '¿Qué parada queda cerca de tu casa?', trabajo: '¿Qué parada queda cerca de tu trabajo?' };
@@ -245,8 +247,8 @@ function Principal() {
   const [nueva, setNueva] = useState<string | null>(null), buscado = useRef(0);
   const [sube, dondeSube] = useState<Tramo | null>(null), [reportes, setReportes] = useState<Reporte[]>([]), visto = useRef(0);
   const verReportes = useCallback(async () => { visto.current = Date.now(); try { setReportes(await servidor.reportesParada()); } catch { visto.current = 0; } }, []);
-  const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<'viaje' | 'lineas'>('viaje');
-  const [vista, ver] = useState<Vista>({ linea: 1 }), [abierta, setAbierta] = useState<(Abierta & { desde: 'viaje' | 'lineas' }) | null>(null), [mias, setMias] = useState<Abierta[]>([]);
+  const [listo, setListo] = useState<boolean | null>(null), [tab, setTab] = useState<Tab>('viaje');
+  const [vista, ver] = useState<Vista>({ linea: 1 }), [abierta, setAbierta] = useState<(Abierta & { desde: Tab }) | null>(null), [mias, setMias] = useState<Abierta[]>([]);
   useEffect(() => { AsyncStorage.getItem('alimentadoras').then((x) => { if (x) setMias(deGuardadas(JSON.parse(x))); }).catch(() => {}); }, []);
   const [aviso, setAviso] = useState<servidor.Aviso | null>(null), [avisa, setAvisa] = useState<boolean | null>(null);
   useEffect(() => { novedades.encendidas().then(setAvisa).catch(() => {}); }, []);
@@ -278,13 +280,14 @@ function Principal() {
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, dondeSube, mias, abrir, aviso, avisa }} cerrarAviso={() => { if (aviso) novedades.cerrar(aviso); setAviso(null); }} avisar={async (si) => { const puede = await novedades.cambiar(si); setAvisa(si && puede); return puede; }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
+        {tab === 'mapa' && <Mapa />}
         {tab === 'lineas' && <View style={{ flex: 1 }}>{abierta ? <RutaAbierta key={abierta.id} x={abierta} {...{ vivo, abrir, cerrar, guardar }} ocupada={enViaje} reportes={conectado ? reportes : []} guardada={mias.some((y) => misma(y, abierta))} arranco={async () => { await refrescar(); setAbierta(null); setTab('viaje'); }} />
           : <Lineas {...{ vista, ver, abrir, vivo, conectado }} reportes={conectado ? reportes : []} />}</View>}
-        <Flotante tramo={abierta && tab === 'lineas' ? tramoDe(abierta) : sube} viajando={enViaje} reportes={conectado ? reportes : []} refrescar={verReportes} />
+        {tab !== 'mapa' && <Flotante tramo={abierta && tab === 'lineas' ? tramoDe(abierta) : sube} viajando={enViaje} reportes={conectado ? reportes : []} refrescar={verReportes} />}
       </View>
       <SafeAreaView edges={['bottom']} style={s.tabs}>
-        {([['viaje', 'Viaje'], ['lineas', 'Líneas']] as const).map(([k, n]) => (
-          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => { if (k === 'lineas' && tab === k) setAbierta(null); setTab(k); }} style={s.tab}><Icono n={k === 'viaje' ? 'viaje' : 'camion'} lado={23} color={tab === k ? c.linea(1) : c.suave} /><Text style={[s.tabT, tab === k && { color: c.linea(1), fontWeight: '800' }]}>{n}</Text></Pressable>))}
+        {([['viaje', 'Viaje', 'viaje'], ['mapa', 'Mapa', 'mapa'], ['lineas', 'Líneas', 'camion']] as const).map(([k, n, icono]) => (
+          <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => { if (k === 'lineas' && tab === k) setAbierta(null); setTab(k); }} style={s.tab}><Icono n={icono} lado={23} color={tab === k ? c.linea(1) : c.suave} /><Text style={[s.tabT, tab === k && { color: c.linea(1), fontWeight: '800' }]}>{n}</Text></Pressable>))}
       </SafeAreaView>
     </View>
   );

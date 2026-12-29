@@ -71,6 +71,17 @@ export async function ubicarCallado(): Promise<Punto | null> {
   } catch { return null; }
 }
 
+/** Avisa cada que te mueves, solo si ya había permiso y mientras la app está al frente. Regresa cómo parar. */
+export function seguir(f: (p: Punto) => void): () => void {
+  let vivo = true, parar: (() => void) | undefined;
+  (async () => {
+    if (!(await Location.getForegroundPermissionsAsync()).granted || !vivo) return;
+    const w = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 4000, distanceInterval: 5 }, (l) => { if (vivo) f([l.coords.latitude, l.coords.longitude]); });
+    if (vivo) parar = () => w.remove(); else w.remove();
+  })().catch(() => {}); // con el GPS apagado no hay punto, y el mapa se ve igual
+  return () => { vivo = false; parar?.(); };
+}
+
 /** Dónde está el teléfono, pidiendo permiso si hace falta. */
 export async function ubicar(): Promise<Lectura> {
   if (!(await Location.requestForegroundPermissionsAsync()).granted) throw new Error('Sin permiso de ubicación no se puede saber dónde estás.');

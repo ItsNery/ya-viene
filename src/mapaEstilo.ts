@@ -1,0 +1,59 @@
+// Cómo se ve el mapa: calles, líneas y estaciones. Todo viene dentro de la app, no se pide nada a internet.
+import type { StyleSpecification } from '@maplibre/maplibre-react-native';
+import { distancia, type Punto } from './linea';
+import { numero, PARADAS, SENTIDOS } from './red';
+
+/** Oeste, sur, este y norte de lo que cubren las calles. La misma que CAJA en scripts/calles.py. */
+export const CAJA: [number, number, number, number] = [-98.36, 18.89, -98.02, 19.17];
+export const enCaja = ([lat, lon]: Punto) => lon > CAJA[0] && lon < CAJA[2] && lat > CAJA[1] && lat < CAJA[3];
+
+/** Los puntos de una estación. Casi siempre uno; si los andenes quedan lejos uno del otro, los dos, cada uno con su rumbo. */
+export type Anden = { id: string; linea: number; nombre: string; hacia?: string; lat: number; lon: number };
+export const ANDENES: Anden[] = PARADAS.flatMap((p): Anden[] => {
+  const v = SENTIDOS.filter((s) => numero(s.linea) === p.linea).flatMap((s) => s.estaciones.filter((e) => e.nombre === p.nombre).map((e) => ({ id: p.id, linea: p.linea, nombre: p.nombre, hacia: s.hacia, lat: e.lat, lon: e.lon })));
+  const lejos = v.filter((x, i) => v.slice(0, i).every((y) => distancia([x.lat, x.lon], [y.lat, y.lon]) > 70));
+  return lejos.length > 1 ? lejos : [{ ...v[0], hacia: undefined, lat: v.reduce((t, x) => t + x.lat, 0) / v.length, lon: v.reduce((t, x) => t + x.lon, 0) / v.length }];
+});
+const TERMINALES = new Set(SENTIDOS.flatMap((s) => [s.estaciones[0], s.estaciones.at(-1)!].map((e) => `${numero(s.linea)}|${e.nombre}`)));
+
+const punto = (lon: number, lat: number) => ({ type: 'Point' as const, coordinates: [lon, lat] });
+const LINEAS = { type: 'FeatureCollection' as const, features: SENTIDOS.map((s) => ({ type: 'Feature' as const, properties: { l: numero(s.linea) }, geometry: { type: 'LineString' as const, coordinates: s.traza.map(([lat, lon]) => [lon, lat]) } })) };
+const ESTACIONES = { type: 'FeatureCollection' as const, features: ANDENES.map((a) => ({ type: 'Feature' as const, properties: { l: a.linea, n: a.nombre, h: a.hacia ? `hacia ${a.hacia}` : '', t: TERMINALES.has(a.id) ? 0 : 1 }, geometry: punto(a.lon, a.lat) })) };
+
+type Colores = { fondo: string; tinta: string; suave: string; linea: (n: number) => string };
+/** `base` es de dónde salen las calles y las letras: adentro de la app. */
+export function estilo(c: Colores, oscuro: boolean, base = 'asset://mapa'): StyleSpecification {
+  const m = oscuro ? { suelo: '#0c1433', verde: '#12283a', agua: '#16305c', chica: '#1f2a57', calle: '#26336a', avenida: '#31407f', via: '#3f5096', borde: '#0c1433' }
+    : { suelo: '#e7ebf5', verde: '#cfe6d3', agua: '#b0cff0', chica: '#ffffff', calle: '#ffffff', avenida: '#ffffff', via: '#fff0b8', borde: '#cbd3e6' };
+  const de = (z: number, a: number, b: number) => ['interpolate', ['exponential', 1.6], ['zoom'], z, a, 18, b] as any; // ancho según el acercamiento
+  const color = ['match', ['get', 'l'], ...[1, 2, 3, 4].flatMap((n) => [n, c.linea(n)]), c.tinta] as any;
+  const calle = (id: string, clases: string[], z: number, a: number, b: number, pinta: string) => ({ id, type: 'line' as const, source: 'calles', 'source-layer': 'calles', minzoom: z, filter: ['match', ['get', 'c'], clases, true, false] as any,
+    layout: { 'line-cap': 'round' as const, 'line-join': 'round' as const }, paint: { 'line-color': pinta, 'line-width': de(z, a, b) } });
+  const letrero = (id: string, clases: string[], z: number, t: number) => ({ id, type: 'symbol' as const, source: 'calles', 'source-layer': 'calles', minzoom: z, filter: ['all', ['has', 'n'], ['match', ['get', 'c'], clases, true, false]] as any,
+    layout: { 'symbol-placement': 'line' as const, 'text-field': ['get', 'n'] as any, 'text-font': ['Figtree'], 'text-size': t, 'symbol-spacing': 320, 'text-max-angle': 30 }, paint: { 'text-color': c.suave, 'text-halo-color': m.suelo, 'text-halo-width': 1.5 } });
+  return {
+    version: 8, glyphs: `${base}/letras/{fontstack}/{range}.pbf`,
+    sources: {
+      calles: { type: 'vector', tiles: [`${base}/calles/{z}/{x}/{y}.pbf`], minzoom: 9, maxzoom: 14, bounds: CAJA },
+      lineas: { type: 'geojson', data: LINEAS }, estaciones: { type: 'geojson', data: ESTACIONES },
+    },
+    layers: [
+      { id: 'suelo', type: 'background', paint: { 'background-color': m.suelo } },
+      { id: 'verde', type: 'fill', source: 'calles', 'source-layer': 'verde', paint: { 'fill-color': m.verde } },
+      { id: 'agua', type: 'fill', source: 'calles', 'source-layer': 'agua', paint: { 'fill-color': m.agua } },
+      { id: 'rios', type: 'line', source: 'calles', 'source-layer': 'rios', paint: { 'line-color': m.agua, 'line-width': de(11, 1, 8) } },
+      // Todos los bordes van abajo de todas las calles: así los cruces quedan limpios.
+      calle('borde-chica', ['chica'], 15, 1.5, 15, m.borde), calle('borde-calle', ['calle'], 14, 2, 19, m.borde), calle('borde-avenida', ['avenida', 'via'], 12, 2, 26, m.borde),
+      calle('chica', ['chica'], 13, 0.6, 12, m.chica), calle('calle', ['calle'], 12, 0.7, 16, m.calle), calle('avenida', ['avenida'], 10, 0.6, 22, m.avenida), calle('via', ['via'], 9, 0.8, 22, m.via),
+      { id: 'linea-borde', type: 'line', source: 'lineas', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': m.suelo, 'line-width': de(10, 4.5, 13) } },
+      { id: 'linea', type: 'line', source: 'lineas', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': de(10, 3, 9) } },
+      letrero('nombre-avenida', ['avenida', 'via'], 13, 12), letrero('nombre-calle', ['calle'], 14.5, 12), letrero('nombre-chica', ['chica'], 16, 12),
+      { id: 'estacion', type: 'circle', source: 'estaciones', paint: { 'circle-color': c.fondo, 'circle-stroke-color': color, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 13, 4, 16, 8] as any, 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1, 13, 2, 16, 3] as any } },
+      { id: 'estacion-nombre', type: 'symbol', source: 'estaciones', minzoom: 10,
+        filter: ['any', ['==', ['get', 't'], 0], ['>=', ['zoom'], 13]] as any,
+        layout: { 'text-field': ['step', ['zoom'], ['get', 'n'], 15.5, ['case', ['==', ['get', 'h'], ''], ['get', 'n'], ['concat', ['get', 'n'], '\n', ['get', 'h']]]] as any, 'text-font': ['FigtreeFuerte'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 12, 16, 15] as any,
+          'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.8, 'text-justify': 'auto', 'text-max-width': 9, 'symbol-sort-key': ['get', 't'] as any, 'text-padding': 4 },
+        paint: { 'text-color': color, 'text-halo-color': m.suelo, 'text-halo-width': 2 } },
+    ],
+  };
+}

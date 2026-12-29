@@ -28,6 +28,8 @@ Desde la parada también puedes avisar, con el megáfono de abajo: si acaba de p
 
 **Avisos:** si quieres, tu teléfono pregunta una vez al día si salió una versión nueva o cambió el servicio, y te lo dice con una notificación. Se prende y se apaga hasta abajo de Viaje.
 
+En **Mapa** están las cuatro líneas con sus estaciones sobre las calles de Puebla, y tu punto si diste permiso de ubicación. Las calles vienen dentro de la app: funciona sin internet y nadie se entera de qué parte estás viendo.
+
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
 
@@ -68,7 +70,7 @@ Está en pruebas, así que tómala con calma:
 ## Es libre
 El código es tuyo también: úsalo, cámbialo o llévatelo a otra ciudad. Tiene [licencia MIT](LICENSE), que solo pide conservar el aviso de autoría. Si quieres meterle mano, empieza por [DESARROLLO.md](DESARROLLO.md).
 
-Los trazos y las paradas no son nuestros. Vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y la licencia MIT no los cubre. Su página no dice bajo qué condiciones se pueden reutilizar. Nosotros simplificamos los trazos y corregimos algunos nombres. Las esquinas de las alimentadoras salen de [Overture Maps](https://overturemaps.org) y © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL.
+Los trazos y las paradas no son nuestros. Vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y la licencia MIT no los cubre. Su página no dice bajo qué condiciones se pueden reutilizar. Nosotros simplificamos los trazos y corregimos algunos nombres. Las calles del mapa y las esquinas de las alimentadoras salen de [Overture Maps](https://overturemaps.org) y © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL. El mapa lo dibuja [MapLibre](https://maplibre.org), con licencia BSD.
 
 Los iconos son de [Lucide](https://lucide.dev), con licencia ISC, © Lucide Contributors. La letra es [Figtree](https://github.com/erikdkennedy/figtree), con licencia [OFL](assets/fuentes/LICENSE).
 
