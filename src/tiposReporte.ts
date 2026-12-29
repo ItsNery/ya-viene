@@ -4,16 +4,17 @@ import { distancia, tolerancia, type Punto } from './linea';
 import { mismo, numero, SENTIDOS, type Tramo } from './red';
 
 export const TIPOS = [
-  { tipo: 'acaba', boton: 'Acaba de pasar uno', dice: 'Vieron pasar un camión' },
-  { tipo: 'paso', boton: 'Pasó y no se paró', dice: 'Un camión pasó sin pararse' },
-  { tipo: 'espera', boton: 'Llevo mucho esperando', dice: 'Hay gente con mucho rato esperando' },
-  { tipo: 'cerrada', boton: 'Está cerrada o no sirve el torniquete', dice: 'Estación cerrada o torniquete sin servicio' },
-  { tipo: 'trafico', boton: 'Hay desvío o tráfico detenido', dice: 'Desvío o tráfico detenido' },
+  { tipo: 'acaba', boton: 'Acaba de pasar', icono: 'camion', dice: 'Vieron pasar un camión' },
+  { tipo: 'paso', boton: 'No se paró', icono: 'nopara', dice: 'Un camión pasó sin pararse' },
+  { tipo: 'espera', boton: 'Mucho esperando', icono: 'espera', dice: 'Hay gente con mucho rato esperando' },
+  { tipo: 'cerrada', boton: 'Cerrada o sin torniquete', icono: 'cerrada', dice: 'Estación cerrada o torniquete sin servicio' },
+  { tipo: 'trafico', boton: 'Desvío o tráfico', icono: 'desvio', dice: 'Desvío o tráfico detenido' },
 ] as const;
 export type Tipo = (typeof TIPOS)[number]['tipo'];
 export type Reporte = { linea: number; sentido: 0 | 1; estacion: string; tipo: Tipo; personas: number; hace: number };
 /** Los que duran horas se pueden confirmar o dar por terminados; los demás caducan en minutos. */
 export const dura = (t: Tipo) => t === 'cerrada' || t === 'trafico';
+export const icono = (t: Tipo) => TIPOS.find((x) => x.tipo === t)!.icono;
 export const dice = (t: Tipo) => TIPOS.find((x) => x.tipo === t)!.dice;
 /** Una parada de alimentadora es una esquina: no se cierra ni tiene torniquete. */
 export const tiposDe = (linea: number) => TIPOS.filter((t) => t.tipo !== 'cerrada' || !esAlimentadora(linea));

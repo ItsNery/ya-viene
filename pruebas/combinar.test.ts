@@ -9,12 +9,12 @@ import { distancia, type Punto } from '../src/linea';
 import { nombre, parada, PARADAS, planear, type Tramo } from '../src/red';
 import { alimentadorasAqui, deTuViaje, dondeReportar, tiposDe, type Reporte } from '../src/tiposReporte';
 
-const casa: Punto = [18.98083, -98.2341], centro: Punto = [19.0466, -98.2079], pt = (e: { lat: number; lon: number }): Punto => [e.lat, e.lon];
+const esquina: Punto = [19.05746, -98.22025], centro: Punto = [19.0466, -98.2079], pt = (e: { lat: number; lon: number }): Punto => [e.lat, e.lon];
 const dice = (t: Tramo[] | null) => t?.map((x) => nombre(x.linea));
 
-test('combinar: la alimentadora directa le gana a cuatro camiones', () => {
-  const y = parada('2|Yucatán')!, t = combinar(casa, y)!;
-  assert.equal(t.length, 1); assert.ok(['A29', 'A30', 'A31'].includes(nombre(t[0].linea))); assert.equal(t[0].baja.nombre, 'Yucatán');
+test('combinar: la alimentadora directa le gana a las líneas', () => {
+  const y = parada('3|Terminal CAPU')!, t = combinar(esquina, y)!;
+  assert.equal(t.length, 1); assert.ok(['A6', 'A6A'].includes(nombre(t[0].linea)));
   assert.ok(opciones(t[0]).length >= 2, 'también sirven las otras'); assert.match(tarda(t), /^\d+ a \d+ min$/);
   assert.deepEqual(dice(combinar(pt(parada('1|Niño Poblano')!), parada('2|Torrecillas')!, 300)), ['A36']);
 });
@@ -54,7 +54,7 @@ test('acomoda: sirve aunque ninguna estación quede cerca', () => {
   for (const e of ESQUINAS) assert.ok(dondeQuedaste(pt(e)));
 });
 test('reportes desde una alimentadora: la tuya, o las que paran ahí', () => {
-  const t = combinar(casa, parada('2|Yucatán')!)![0], p = pt(t.sube);
+  const t = combinar(esquina, parada('3|Terminal CAPU')!)![0], p = pt(t.sube);
   const mia = alimentadorasAqui(p, 10, t); assert.equal(mia.length, 1); assert.equal(mia[0].linea, t.linea); assert.match(mia[0].clave!, /^Parada \d+$/);
   const todas = alimentadorasAqui(p, 10); assert.ok(todas.length > 2); assert.equal(new Set(todas.map((x) => `${x.linea}|${x.sentido}`)).size, todas.length);
   assert.deepEqual(alimentadorasAqui([19.43, -99.13], 10, t), []);
@@ -65,7 +65,7 @@ test('reportes desde una alimentadora: la tuya, o las que paran ahí', () => {
 });
 test('servidor: reportes, correcciones y aviso', async () => {
   const db = new PGlite(); await db.exec('create role anon; create role authenticated;'); await db.exec(readFileSync(new URL('../servidor/esquema.sql', import.meta.url), 'utf8')); await db.exec('set role anon');
-  const t = combinar(casa, parada('2|Yucatán')!)![0], l = alimentadorasAqui(pt(t.sube), 10, t)[0];
+  const t = combinar(esquina, parada('3|Terminal CAPU')!)![0], l = alimentadorasAqui(pt(t.sube), 10, t)[0];
   await db.query('select public.reportar_parada($1,$2,$3,$4,$5,true)', ['00000000-0000-4000-8000-000000000001', l.linea, l.sentido, l.clave, 'espera']);
   assert.equal((await db.query<any>('select * from public.reportes_parada()')).rows[0].estacion, l.clave);
   const c = (n: number, tipo: string, linea = t.linea, s: number = t.sentido) => db.query('select public.corregir($1,$2,$3,$4)', [linea, s, n, tipo]);

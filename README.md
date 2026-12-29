@@ -4,7 +4,7 @@
 
 La mantenemos los mismos usuarios del RUTA de Puebla. Te subes, tocas un botón y los que están esperando ven dónde va tu camión, en cuánto llega y si todavía cabe gente. Mañana te toca a ti ver el de alguien más.
 
-![Cuatro pantallas de la app: con un camión en camino, compartiendo desde arriba, la pestaña de líneas y el modo oscuro](docs/pantallas.png)
+![Cuatro pantallas de la app: con un camión en camino, compartiendo desde arriba, reportar desde la parada y la pestaña de líneas en modo oscuro](docs/pantallas.png)
 
 Funciona con las 4 líneas, en los dos sentidos y con transbordos, incluido el servicio a Alpha de la Línea 3, que desde el 30 de diciembre de 2026 es un ciclo entre Alpha y 16 de Septiembre. También trae las 36 alimentadoras e integradoras. No es una app oficial del RUTA.
 
@@ -22,7 +22,7 @@ Pon en qué parada estás y a dónde vas: una estación, una colonia o una esqui
 
 Ya arriba, toca **Ya me subí**. La app reconoce en qué línea vas y empieza a compartir. Puedes apagar la pantalla: te avisa antes de tu parada y deja de compartir sola cuando llegas. De paso te pregunta si va lleno, cómo está el clima y si jala el wifi (o si de plano ni hay). Contestar es opcional, pero le ayuda al que viene atrás.
 
-Desde la parada también puedes avisar, con el botón flotante **Reportar o ayuda**: si acaba de pasar uno, si pasó y no se paró, si llevas mucho esperando, si la estación está cerrada o si hay desvío o tráfico. Los avisos caducan solos, entre 15 minutos y 2 horas. Ahí mismo están los teléfonos de emergencias y del RUTA, también cuando ya vas arriba.
+Desde la parada también puedes avisar, con el megáfono de abajo: si acaba de pasar uno, si pasó y no se paró, si llevas mucho esperando, si la estación está cerrada o si hay desvío o tráfico. Los avisos caducan solos, entre 15 minutos y 2 horas. Ahí mismo están los teléfonos de emergencias y del RUTA, también cuando ya vas arriba.
 
 **Alimentadoras:** si con una llegas bastante antes, Viaje te la propone sola y tú decides si la usas o te vas solo por las líneas. Para verlas todas, en la pestaña Líneas, toca **Alimentadoras**. Salen primero las que pasan cerca de ti, y puedes buscar la tuya por colonia, calle, estación o número. Al abrir una ves en cuánto llega a tu parada, cuáles otras te sirven y su recorrido, y ahí mismo la compartes con **Ya me subí**. Si la usas diario, guárdala y te sale en Viaje. Como van entre el tráfico, el tiempo es un rango. Si algo no coincide con la calle, dilo en **¿Algo no coincide?**, hasta abajo de cada ruta.
 
@@ -70,6 +70,6 @@ El código es tuyo también: úsalo, cámbialo o llévatelo a otra ciudad. Tiene
 
 Los trazos y las paradas no son nuestros. Vienen de los mapas que publica [RUTA Puebla](https://ruta.puebla.gob.mx), © Gobierno de Puebla, y la licencia MIT no los cubre. Su página no dice bajo qué condiciones se pueden reutilizar. Nosotros simplificamos los trazos y corregimos algunos nombres. Las esquinas de las alimentadoras salen de [Overture Maps](https://overturemaps.org) y © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright), con licencia ODbL.
 
-La letra es [Figtree](https://github.com/erikdkennedy/figtree), con licencia [OFL](assets/fuentes/LICENSE).
+Los iconos son de [Lucide](https://lucide.dev), con licencia ISC, © Lucide Contributors. La letra es [Figtree](https://github.com/erikdkennedy/figtree), con licencia [OFL](assets/fuentes/LICENSE).
 
 Este proyecto no tiene relación con el RUTA ni con el Gobierno de Puebla.

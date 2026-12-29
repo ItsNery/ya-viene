@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Modal, Pressable, ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, View } from 'react-native';
+import { Icono } from './Icono';
 import { mismo, nombre, type Tramo } from './red';
-import { alimentadorasAqui, cuantos, dice, dura, dondeReportar, tiposDe, type Lugar, type Reporte, type Tipo } from './tiposReporte';
+import { alimentadorasAqui, cuantos, dice, dura, dondeReportar, icono, tiposDe, type Lugar, type Reporte, type Tipo } from './tiposReporte';
 import * as servidor from './servidor';
-import { Boton, COLOR, Text, texto, useTema } from './ui';
+import { AMARILLO, Boton, Chip, Hoja, Loseta, Paso, Pill, Text, texto, TINTA, useTema } from './ui';
 import { ubicar } from './viaje';
 
 /** Manda un reporte. El id es al azar y solo sirve para no contarte dos veces en el mismo reporte. */
@@ -25,10 +25,9 @@ export function Reportes({ lista, todos }: { lista: Reporte[]; todos?: boolean }
   const { s } = useTema(), tope = todos ? lista.length : 2;
   if (!lista.length) return null;
   return (
-    <View style={{ gap: 10, marginTop: 10 }}>
-      {lista.slice(0, tope).map((r) => (
-        <View key={`${r.linea}|${r.sentido}|${r.estacion}|${r.tipo}`}>
-          <Text style={[s.txt, { fontWeight: '800' }]}>{dice(r.tipo)}</Text><Text style={s.suave}>{donde(r)}. {cuantos(r)}.</Text></View>))}
+    <View style={{ gap: 4, marginTop: 4 }}>
+      <View style={{ backgroundColor: AMARILLO, marginHorizontal: -16, paddingHorizontal: 16 }}>
+        {lista.slice(0, tope).map((r) => <Paso key={`${r.linea}|${r.sentido}|${r.estacion}|${r.tipo}`} color={TINTA} icono={icono(r.tipo)} t={dice(r.tipo)} sub={`${donde(r)}. ${cuantos(r)}.`} />)}</View>
       {lista.length > tope && <Text style={s.suave}>{lista.length === 3 ? 'Hay otro reporte' : `Hay otros ${lista.length - 2} reportes`} en la pestaña Líneas.</Text>}
     </View>
   );
@@ -37,33 +36,22 @@ export function Reportes({ lista, todos }: { lista: Reporte[]; todos?: boolean }
 /** Botón flotante, en las dos pestañas: reportar en la parada donde estás y teléfonos. Arriba del camión, solo teléfonos. */
 export function Flotante({ tramo, viajando, reportes, refrescar }: { tramo: Tramo | null; viajando: boolean; reportes: Reporte[]; refrescar: () => Promise<void> }) {
   const { c } = useTema(), [abierto, setAbierto] = useState(false), [nota, setNota] = useState(false);
+  // Las primeras veces el megáfono lleva su palabra; ya que lo conoces, se queda solo.
+  const [conTexto, setConTexto] = useState(false), ya = (n: number) => { AsyncStorage.setItem('megafono', String(n)).catch(() => {}); };
+  useEffect(() => { AsyncStorage.getItem('megafono').then((x) => { const n = Number(x ?? 0); setConTexto(n < 5); if (n < 5) ya(n + 1); }).catch(() => {}); }, []);
   useEffect(() => { if (!nota) return; const r = setTimeout(() => setNota(false), 5000); return () => clearTimeout(r); }, [nota]);
   const cerrar = () => setAbierto(false), pastilla = { backgroundColor: c.tinta, borderRadius: 28, elevation: 4, paddingHorizontal: 18 };
   return (
     <>
       <View pointerEvents="box-none" style={{ position: 'absolute', right: 16, bottom: 14, alignItems: 'flex-end', gap: 8 }}>
         {nota && <View style={[pastilla, { borderRadius: 8, paddingVertical: 12 }]}><Text accessibilityLiveRegion="polite" style={{ color: c.fondo, fontSize: 14, fontWeight: '600' }}>Gracias, ya lo ven los demás.</Text></View>}
-        <Pressable accessibilityRole="button" onPress={() => { setNota(false); setAbierto(true); }} style={({ pressed }) => [pastilla, { minHeight: 52, justifyContent: 'center', opacity: pressed ? 0.8 : 1 }]}>
-          <Text style={{ color: c.fondo, fontSize: 16, fontWeight: '800' }}>{viajando ? 'Ayuda' : 'Reportar o ayuda'}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={viajando ? 'Teléfonos de ayuda' : 'Reportar o ayuda'} onPress={() => { setNota(false); setAbierto(true); if (!viajando) { ya(5); setConTexto(false); } }}
+          style={({ pressed }) => [pastilla, { minHeight: 56, minWidth: 56, paddingHorizontal: 15, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 }]}>
+          <Icono n={viajando ? 'telefono' : 'reportar'} lado={25} color={c.fondo} />{conTexto && !viajando && <Text style={{ color: c.fondo, fontSize: 16, fontWeight: '800' }}>Reportar</Text>}</Pressable>
       </View>
-      {abierto && (viajando ? <Hoja titulo="Ayuda" linea={1} cerrar={cerrar}><Ayuda /></Hoja>
+      {abierto && (viajando ? <Hoja titulo="Ayuda" cerrar={cerrar}><Ayuda /></Hoja>
         : <Reportar tramo={tramo} reportes={reportes} cerrar={cerrar} listo={() => { cerrar(); setNota(true); refrescar(); }} />)}
     </>
-  );
-}
-
-function Hoja({ titulo, linea, cerrar, children }: { titulo: string; linea: number; cerrar: () => void; children: ReactNode }) {
-  const { s, c } = useTema(), m = useSafeAreaInsets();
-  return (
-    <Modal visible animationType="slide" onRequestClose={cerrar}>
-      <View style={{ flex: 1, backgroundColor: c.fondo }}>
-        <View style={[s.cabeza, { backgroundColor: COLOR[linea], paddingTop: m.top + 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }]}>
-          <Text style={[s.marca, { flex: 1 }]}>{titulo}</Text>
-          <Pressable accessibilityRole="button" onPress={cerrar} style={s.contorno}><Text style={s.contornoT}>Cerrar</Text></Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: m.bottom + 16, gap: 10 }}>{children}</ScrollView>
-      </View>
-    </Modal>
   );
 }
 
@@ -90,25 +78,30 @@ function Reportar({ tramo, reportes, cerrar, listo }: { tramo: Tramo | null; rep
     setOcupado(true); setError('');
     try { await mandar(cual, tipo, sigue); listo(); } catch (x) { setError(texto(x)); setOcupado(false); }
   };
+  // Lo que dura horas y ya reportaron ahí se confirma o se da por terminado.
+  const confirma = (tipo: Tipo) => (dura(tipo) ? reportes.find((r) => r.tipo === tipo && r.linea === cual?.linea && r.sentido === cual.sentido && r.estacion === cual.estacion) : undefined);
   const lejos = cerca && !cerca.lugares.length && !cerca.rutas.length, estas = cerca && (cerca.lugares.length ? cerca.cerca : cerca.rutas[0]?.estacion);
   return (
-    <Hoja titulo={cual ? `¿Qué pasa en ${cual.estacion}?` : estas ? `Estás en ${estas}` : 'Reportar'} linea={cual?.linea ?? cerca?.lugares[0]?.linea ?? cerca?.rutas[0]?.linea ?? 1} cerrar={cerrar}>
+    <Hoja titulo={cual ? `¿Qué pasa en ${cual.estacion}?` : estas ? `Estás en ${estas}` : 'Reportar'} cerrar={cerrar}>
       {!!error && <Text style={s.aviso} accessibilityLiveRegion="polite">{error}</Text>}
       {busca && <Text style={s.txt} accessibilityLiveRegion="polite">Viendo en qué parada estás…</Text>}
       {lejos && <Text style={s.txt} accessibilityLiveRegion="polite">Para reportar tienes que estar en la parada. La más cercana es {cerca.cerca}, a {cerca.metros < 950 ? `${Math.max(1, Math.round(cerca.metros / 100)) * 100} m` : `${Math.round(cerca.metros / 1000)} km`}.</Text>}
-      {!busca && !cual && (!!lejos || !!error) && <Boton centro t="Buscar otra vez" onPress={buscar} />}
-      {!cual && !lejos && cerca && !ali && <><Text style={s.h2}>¿Hacia dónde vas?</Text>{cerca.lugares.map((l) => <Boton key={`${l.linea}|${l.sentido}`} t={`Hacia ${l.hacia}`} onPress={() => setCual(l)} />)}
-        {cerca.rutas.length > 0 && <Boton t="Espero una alimentadora" onPress={() => setAli(true)} />}</>}
-      {!cual && !lejos && cerca && ali && <><Text style={s.h2}>¿Cuál esperas?</Text>{cerca.rutas.map((l) => <Boton key={`${l.linea}|${l.sentido}`} t={l.titulo} onPress={() => setCual(l)} />)}
-        {cerca.lugares.length > 0 && <Boton centro t="Regresar" onPress={() => setAli(false)} />}</>}
-      {cual && <><Text style={s.suave}>{cual.clave ? `${nombre(cual.linea)} hacia` : 'Hacia'} {cual.hacia}. Es anónimo y se borra solo. Tu ubicación no se manda.</Text>
-        {tiposDe(cual.linea).map((t) => { const ya = dura(t.tipo) && reportes.find((r) => r.tipo === t.tipo && r.linea === cual.linea && r.sentido === cual.sentido && r.estacion === cual.estacion); return ya ? (
-          <View key={t.tipo} style={{ gap: 8, paddingVertical: 6 }}>
-            <View><Text style={[s.txt, { fontWeight: '800' }]}>{dice(t.tipo)}</Text><Text style={s.suave}>{cuantos(ya)}. ¿Sigue igual?</Text></View>
+      {!busca && !cual && (!!lejos || !!error) && <Boton centro icono="aqui" t="Buscar otra vez" onPress={buscar} />}
+      {!lejos && cerca && <View style={{ gap: 8 }}>
+        {!cual && <Text style={s.txt}>{ali ? '¿Cuál esperas?' : '¿Hacia dónde vas?'}</Text>}
+        <View style={s.fila}>
+          {(ali ? cerca.rutas : cerca.lugares).map((l) => <Pill key={`${l.linea}|${l.sentido}`} linea={l.linea} si={cual === l} t={`Hacia ${l.hacia}`} a11y={`${nombre(l.linea)} hacia ${l.hacia}`} onPress={() => setCual(l)}>{ali && <Chip linea={l.linea} lado={22} aro />}</Pill>)}
+          {cerca.rutas.length > 0 && cerca.lugares.length > 0 && <Pill linea={1} icono={ali ? 'volver' : 'camion'} t={ali ? 'Regresar' : 'Espero una alimentadora'} onPress={() => { setCual(null); setAli(!ali); }} />}
+        </View></View>}
+      {cual && <>
+        {tiposDe(cual.linea).map((t) => { const ya = confirma(t.tipo); return ya && (
+          <View key={t.tipo} style={{ gap: 6 }}>
+            <Paso icono={t.icono} t={dice(t.tipo)} sub={`${cuantos(ya)}. ¿Sigue igual?`} />
             <View style={{ flexDirection: 'row', gap: 8 }}><Boton centro style={{ flex: 1 }} t="Sigue igual" off={ocupado} onPress={() => hacer(t.tipo, true)} /><Boton centro style={{ flex: 1 }} t="Ya no" off={ocupado} onPress={() => hacer(t.tipo, false)} /></View>
-          </View>) : <Boton key={t.tipo} t={t.boton} off={ocupado} onPress={() => hacer(t.tipo, true)} />; })}
-        {!cual.clave && !!cerca?.rutas.length && <Boton centro t="Espero una alimentadora" onPress={() => { setCual(null); setAli(true); }} />}</>}
-      <View style={[s.corte, { marginTop: 22 }]}><Ayuda /></View>
+          </View>); })}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{tiposDe(cual.linea).filter((t) => !confirma(t.tipo)).map((t) => <Loseta key={t.tipo} t={t.boton} icono={t.icono} off={ocupado} onPress={() => hacer(t.tipo, true)} />)}</View>
+        <Text style={s.suave}>Es anónimo y se borra solo. Tu ubicación no se manda.</Text></>}
+      <Ayuda />
     </Hoja>
   );
 }
@@ -117,11 +110,10 @@ function Reportar({ tramo, reportes, cerrar, listo }: { tramo: Tramo | null; rep
 function Ayuda() {
   const { s } = useTema(), llamar = (n: string) => { Linking.openURL(`tel:${n}`).catch(() => {}); };
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 8 }}>
       <Text style={s.h2}>Teléfonos</Text>
-      <Boton t="Emergencias: 911" onPress={() => llamar('911')} />
-      <Boton t="RUTA, quejas y dudas: 800 800 7882" onPress={() => llamar('8008007882')} />
-      <Text style={s.suave}>El de RUTA es gratis y contesta de 6:00 a 20:00. Esta app no es de RUTA.</Text>
+      <View style={s.fila}><Pill linea={1} icono="telefono" t="911" a11y="Llamar a emergencias, 911" onPress={() => llamar('911')} /><Pill linea={1} icono="telefono" t="RUTA 800 800 7882" a11y="Llamar a RUTA, quejas y dudas, 800 800 7882" onPress={() => llamar('8008007882')} /></View>
+      <Text style={s.suave}>El de RUTA es gratis, de 6:00 a 20:00, para quejas y dudas. Esta app no es de RUTA.</Text>
     </View>
   );
 }

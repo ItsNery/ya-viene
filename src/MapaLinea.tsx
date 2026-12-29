@@ -45,7 +45,7 @@ export function MapaLinea({ linea, lista, marcas = [], mio, solo, alEstacion }: 
   };
   return (
     <View>
-      {(!solo || van.length > 0) && <Text style={s.suave}>{van.length ? '' : 'Nadie comparte en esta línea ahora. '}A la izquierda van hacia {sentido(serv, 1).hacia}; a la derecha, hacia {sentido(serv, 0).hacia}{serv === 3 && !CICLO ? ' o Alpha' : ''}.{cruce >= 0 && CICLO ? ' En el ramal, a la derecha van hacia Alpha.' : ''}</Text>}
+      {(!solo || van.length > 0) && <Text style={s.suave}>A la izquierda van hacia {sentido(serv, 1).hacia}; a la derecha, hacia {sentido(serv, 0).hacia}{serv === 3 && !CICLO ? ' o Alpha' : ''}.{cruce >= 0 && CICLO ? ' En el ramal, a la derecha van hacia Alpha.' : ''}</Text>}
       <View style={{ marginTop: 14, height: total }}>
         <Svg width={EJE * 2 + LADO} height={total} style={{ position: 'absolute', left: 0, top: 0 }}>
           {([0, 1] as const).map((s) => <Path key={s} d={via(s)} stroke={c.linea(linea)} strokeWidth={4} fill="none" strokeLinecap="round" />)}
