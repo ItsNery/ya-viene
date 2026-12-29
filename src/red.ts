@@ -3,9 +3,9 @@ import { alimentadora, esAlimentadora, nombreRuta } from './alimentadoras';
 import datos from './lineas.json';
 import { type Camion, acumular, distancia, indice, proyectar, segundosEntre, tolerancia, VEL_BASE, type Tiempos, type Estacion, type Punto, type Sentido } from './linea';
 
-/** Cuándo el servicio Valsequillo-Alpha (5) se vuelve el ciclo Alpha-16 de Septiembre (6). Iba a ser el 30 de diciembre de 2026 y RUTA lo pospuso sin fecha: al anunciarla se pone aquí. */
-const DESDE = Infinity;
-export const yaCiclo = () => Date.now() >= DESDE || (globalThis as { probarCiclo?: boolean }).probarCiclo === true;
+/** Cuándo el servicio Valsequillo-Alpha (5) se vuelve el ciclo Alpha-16 de Septiembre (6). Lo pone `fecha.ts`; sin fecha, el ciclo no corre. */
+export const cicloDesde = () => (globalThis as { cicloDesde?: number }).cicloDesde ?? Infinity;
+export const yaCiclo = () => Date.now() >= cicloDesde();
 /** Se decide al abrir la app. */
 export const CICLO = yaCiclo();
 export const TODOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
@@ -50,6 +50,9 @@ export const HORARIO: Record<number, [number, number]> = { 1: [5, 23], 2: [4, 23
 /** Velocidad supuesta mientras no haya viajes medidos. RUTA programa la Línea 4 completa en una hora: va por Periférico y es más rápida. Las alimentadoras no tienen carril propio. */
 export const velBase = (linea: number) => (linea === 4 ? 31400 / 3600 : esAlimentadora(linea) ? 13 / 3.6 : VEL_BASE);
 /** Puebla está siempre en UTC-6. */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** "15 de enero", en la hora de Puebla. */
+export const fecha = (ms: number) => { const d = new Date(ms - 6 * 3600000); return `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; };
 export const hayServicio = (linea: number, ms: number) => { const h = new Date(ms - 6 * 3600000).getUTCHours(); return h >= HORARIO[linea][0] && h < HORARIO[linea][1]; };
 
 /** Un renglón del mapa: la parada del sentido 0 y la del sentido 1. Casi siempre es la misma; si no, son pareja, una de cada lado. */

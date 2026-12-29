@@ -1,5 +1,6 @@
 import { registerRootComponent } from 'expo';
 
+import './src/fecha'; // antes que App: de aquí sale qué recorridos hay
 import App from './App';
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);

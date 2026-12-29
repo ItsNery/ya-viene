@@ -18,6 +18,7 @@ import { abordar, enEstacion, esAlimentadora, rango } from './src/alimentadoras'
 import { acomoda, combinar, dondeQuedaste, lugar, opciones, tarda } from './src/combinar';
 import { distancia, faltan, indice, llegada, minutos, porDonde, type Camion, type Punto } from './src/linea';
 import { aPie, caminata, detectar, hayServicio, HORARIO, enLinea, juntar, medidosDe, nombre, numero, parada, planear, recorte, rumbo, sentido, velBase, CICLO, yaCiclo, type Candidata, type Medidos, type Parada, type Tramo } from './src/red';
+import { guardarCiclo } from './src/fecha';
 import * as novedades from './src/novedades';
 import * as servidor from './src/servidor';
 import { Tira } from './src/Tira';
@@ -253,7 +254,7 @@ function Principal() {
   useEffect(() => { servidor.conexion().then((c) => setListo(!!c)); revivir().catch(() => {}); }, []);
   const refrescar = useCallback(async () => {
     if (Date.now() - medido.current > 30 * 60000) { medido.current = Date.now(); servidor.tiempos().then(setMedidos).catch(() => { medido.current = 0; }); }
-    if (Date.now() - buscado.current > 6 * 3600000) { buscado.current = Date.now(); version.buscar().then((v) => { setNueva(v); if (v) novedades.visto('version', v); }).catch(() => {}); novedades.pendiente().then(setAviso).catch(() => {}); }
+    if (Date.now() - buscado.current > 6 * 3600000) { buscado.current = Date.now(); version.buscar().then((v) => { setNueva(v); if (v) novedades.visto('version', v); }).catch(() => {}); novedades.pendiente().then(setAviso).catch(() => {}); servidor.ciclo().then(guardarCiclo).catch(() => {}); }
     if (Date.now() - visto.current > 30000) verReportes();
     const v = await leer();
     if (yaCiclo() !== CICLO && (!v || v.fin)) return void reloadAppAsync(); // cambió el recorrido con la app abierta

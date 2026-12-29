@@ -2,7 +2,7 @@ import './antes';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cuandoAvisar, decidir, distancia, faltan, indice, llegada, porDonde, segundosEntre, VEL_BASE, proyectar, type Punto, type Sentido, type Viaje } from '../src/linea';
-import { aPie, CICLO, detectar, duracion, enLinea, juntar, numero, rumbo, sirven, velBase, hayServicio, yEnMapa, recorte, PARADAS, parada, paradaCercana, planear, rutaDesde, SENTIDOS, sentido, renglones } from '../src/red';
+import { aPie, CICLO, fecha, yaCiclo, detectar, duracion, enLinea, juntar, numero, rumbo, sirven, velBase, hayServicio, yEnMapa, recorte, PARADAS, parada, paradaCercana, planear, rutaDesde, SENTIDOS, sentido, renglones } from '../src/red';
 const en = (s: Sentido, m: number): Punto => {
   const i = Math.max(1, s.acum.findIndex((x) => x >= m)), t = (m - s.acum[i - 1]) / (s.acum[i] - s.acum[i - 1] || 1);
   return [0, 1].map((k) => s.traza[i - 1][k] + t * (s.traza[i][k] - s.traza[i - 1][k])) as Punto;
@@ -133,7 +133,11 @@ test('mapa: solo el tramo de tu viaje', () => {
   for (const s of SENTIDOS) for (const [i, x] of s.estaciones.entries()) for (const z of s.estaciones.slice(i + 1)) {
     const v = ve(recorte(s.linea, s.sentido, z.nombre, x.nombre, s.estaciones[0].metros), s.sentido); assert.ok(v.includes(x.nombre) && v.includes(z.nombre)); }
 });
-test('el cambio del 30 de diciembre se pospuso: pasando la fecha sigue el Valsequillo-Alpha', () => {
+test('sin fecha del servidor sigue el Valsequillo-Alpha, y con ella cambia a la medianoche de Puebla', () => {
   assert.ok(Date.now() > Date.UTC(2026, 11, 30, 6)); assert.equal(CICLO, false);
   assert.deepEqual([...new Set(SENTIDOS.map((s) => s.linea))], [1, 2, 3, 4, 5]);
+  const g = globalThis as { cicloDesde?: number }, dia = Date.UTC(2027, 1, 1, 6);
+  g.cicloDesde = dia; assert.equal(yaCiclo(), false); assert.equal(fecha(dia), '1 de febrero');
+  g.cicloDesde = Date.now() - 1; assert.equal(yaCiclo(), true);
+  delete g.cicloDesde; assert.equal(yaCiclo(), false);
 });

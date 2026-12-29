@@ -51,6 +51,8 @@ export const ultimoPaso = (linea: number, sentido: number, metros: number): Prom
 export const tiempos = async (): Promise<Record<string, number>> => Object.fromEntries(((await rpc('tiempos')) ?? []).map((x: { linea: number; sentido: number; tramo: number; segundos: number }) => [`${x.linea}|${x.sentido}|${x.tramo}`, x.segundos]));
 /** Última versión publicada de la app, como "0.5.0". */
 export const version = (): Promise<string | null> => rpc('version_app');
+/** Desde cuándo corre el ciclo Alpha-16 de Septiembre, en milisegundos, o null si no hay fecha. */
+export const ciclo = (): Promise<number | null> => rpc('ciclo_app');
 /** Algo que no coincide en una alimentadora. `parada` cuenta desde 1; 0 es toda la ruta. */
 export const corregir = (linea: number, sentido: number, parada: number, tipo: string) => rpc('corregir', { p_linea: linea, p_sentido: sentido, p_parada: parada, p_tipo: tipo });
 export type Aviso = { id: number; titulo: string; texto: string };

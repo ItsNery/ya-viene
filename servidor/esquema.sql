@@ -341,14 +341,18 @@ returns int language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Última versión publicada. Al sacar una: update privado.version set numero = '0.5.0';
-create table privado.version (unica boolean primary key default true check (unica), numero text not null check (numero ~ '^\d+\.\d+\.\d+$'));
+create table privado.version (unica boolean primary key default true check (unica), numero text not null check (numero ~ '^\d+\.\d+\.\d+$'), ciclo_desde timestamptz);
 insert into privado.version (numero) values ('0.4.1');
 create or replace function public.version_app() returns text language sql stable security definer set search_path = '' as $$
   select numero from privado.version;
 $$;
+-- Desde cuándo corre el ciclo Alpha-16 de Septiembre, en milisegundos. Sin fecha no corre. Para ponerla: update privado.version set ciclo_desde = '2027-01-15 00:00 America/Mexico_City';
+create or replace function public.ciclo_app() returns bigint language sql stable security definer set search_path = '' as $$
+  select (extract(epoch from ciclo_desde) * 1000)::bigint from privado.version;
+$$;
 
-revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(boolean), public.ultimo_paso(int, int, real), public.tiempos(), public.version_app() from public;
-grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(boolean), public.ultimo_paso(int, int, real), public.tiempos(), public.version_app() to anon, authenticated;
+revoke execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(boolean), public.ultimo_paso(int, int, real), public.tiempos(), public.version_app(), public.ciclo_app() from public;
+grant execute on function public.compartir(uuid, int, int, real), public.reportar(uuid, text, int), public.bajar(uuid), public.camiones(boolean), public.ultimo_paso(int, int, real), public.tiempos(), public.version_app(), public.ciclo_app() to anon, authenticated;
 
 -- Reportes desde la parada. Se borran solos y no dicen quién los hizo: el id es al azar, uno por reporte.
 create table privado.reportes_parada (
