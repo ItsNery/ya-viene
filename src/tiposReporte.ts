@@ -53,6 +53,10 @@ export function alimentadorasAqui(p: Punto, precision: number | null, tramo?: Tr
   return r.sort((a, b) => a.d - b.d);
 }
 
+/** Lo que reportan en una estación, y hacia dónde. Hacia CAPU y hacia Alpha se espera en el mismo andén: ahí el reporte es de los dos. */
+export const enParada = (todos: Reporte[], p: { nombre: string; linea: number }) => todos.filter((r) => numero(r.linea) === p.linea && r.estacion === p.nombre).sort((x, y) => PESO.indexOf(x.tipo) - PESO.indexOf(y.tipo) || x.hace - y.hace)
+  .map((r) => ({ r, hacia: [...new Set(SENTIDOS.filter((s) => mismo(s.linea, r.linea) && s.sentido === r.sentido && s.estaciones.slice(0, -1).some((e) => e.nombre === r.estacion)).map((s) => s.hacia))].join(' o ') }));
+
 const PESO: Tipo[] = ['cerrada', 'trafico', 'paso', 'espera', 'acaba'];
 /** Los que le importan a tu viaje: lo de tu parada, si cerraron donde bajas y el tráfico de tu línea en tu sentido. Primero lo que más te afecta. */
 export const deTuViaje = (todos: Reporte[], tramos: Tramo[]) => todos.filter((r) => tramos.some((t, i) => numero(r.linea) === numero(t.linea)

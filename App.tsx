@@ -286,7 +286,7 @@ function Principal() {
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         <View style={{ flex: 1, display: tab === 'viaje' ? 'flex' : 'none' }}><Viaje {...{ lista, bajado, ahora, viaje, refrescar, medidos, nueva, reportes, dondeSube, mias, abrir, aviso, pide }} cerrarAviso={() => { if (aviso) novedades.cerrar(aviso); setAviso(null); }} despues={() => { if (nueva) version.luego(nueva); setNueva(null); }} /></View>
-        {tab === 'mapa' && <Mapa vivo={vivo} ir={enViaje ? undefined : ir} alimentadoras={(estacion) => { setAbierta(null); ver({ linea: ALIM, estacion }); setTab('lineas'); }} />}
+        {tab === 'mapa' && <Mapa vivo={vivo} reportes={conectado ? reportes : []} ir={enViaje ? undefined : ir} alimentadoras={(estacion) => { setAbierta(null); ver({ linea: ALIM, estacion }); setTab('lineas'); }} />}
         {tab === 'lineas' && <View style={{ flex: 1 }}>{abierta ? <RutaAbierta key={abierta.id} x={abierta} {...{ vivo, abrir, cerrar, guardar }} ocupada={enViaje} reportes={conectado ? reportes : []} guardada={mias.some((y) => misma(y, abierta))} arranco={async () => { await refrescar(); setAbierta(null); setTab('viaje'); }} />
           : <Lineas {...{ vista, ver, abrir, vivo, conectado }} reportes={conectado ? reportes : []} />}</View>}
         {tab !== 'mapa' && <Flotante tramo={abierta && tab === 'lineas' ? tramoDe(abierta) : sube} viajando={enViaje} reportes={conectado ? reportes : []} refrescar={verReportes} />}

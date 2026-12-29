@@ -4,10 +4,11 @@ import test from 'node:test';
 import { RUTAS } from '../src/alimentadoras';
 import { junto, salen, tocado } from '../src/enMapa';
 import { distancia, puntoEn, type Camion } from '../src/linea';
-import { ANDENES, CAJA, centroPara, enCaja, encuadre, estilo } from '../src/mapaEstilo';
+import { ANDENES, CAJA, centroPara, enCaja, encuadre, estilo, red } from '../src/mapaEstilo';
 import { PARADAS, SENTIDOS } from '../src/red';
+import { enParada, type Reporte } from '../src/tiposReporte';
 
-const e = estilo({ fondo: '#fff', tinta: '#000', suave: '#555', linea: () => '#123456' }, false);
+const C = { fondo: '#fff', tinta: '#000', suave: '#555', linea: (n: number) => `#color${n}` }, e = estilo(C, false);
 
 test('todas las líneas y alimentadoras caben en el mapa', () => {
   for (const s of [...SENTIDOS, ...RUTAS.flatMap((r) => r.sentidos)]) assert.ok(s.traza.every(enCaja), `${s.linea} hacia ${s.hacia}`);
@@ -26,7 +27,7 @@ test('hay calles para todo el mapa y letras para todos los nombres', () => {
     assert.ok(existsSync(`assets/mapa/calles/${z}/${x}/${y}.pbf`), `${z}/${x}/${y}`);
   }
   for (const a of ANDENES) assert.ok([...a.nombre, ...(a.hacia ?? '')].every((c) => c.codePointAt(0)! < 256), a.nombre);
-  const usa = new Set(e.layers.flatMap((l) => (l as any).layout?.['text-font'] ?? []));
+  const usa = new Set([...e.layers.flatMap((l) => (l as any).layout?.['text-font'] ?? []), ...red(C, false, null).nombre.layout['text-font']]);
   for (const f of usa) assert.ok(existsSync(`assets/mapa/letras/${f}/0-255.pbf`), f as string);
 });
 test('el mapa no le pide nada a internet', () => assert.ok(!/https?:/.test(JSON.stringify(e))));
@@ -66,4 +67,19 @@ test('los cambios a pie son a otra línea, una vez cada una y sin pasar de 300 m
 test('la estación elegida queda arriba de su ficha', () => {
   const y = (lat: number) => (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2, [lon, lat] = centroPara([19.05, -98.2], 14, 120);
   assert.equal(lon, -98.2); assert.ok(lat < 19.05 && Math.abs((y(lat) - y(19.05)) * 512 * 2 ** 14 - 120) < 0.01);
+});
+test('al elegir una línea las demás se apagan, y sin elegir están todas prendidas', () => {
+  const colores = (foco: number | null) => { const x = red(C, false, foco).linea.paint['line-color'] as any[]; return [1, 2, 3, 4].map((n) => x[x.indexOf(n, 2) + 1]); };
+  assert.deepEqual(colores(null), ['#color1', '#color2', '#color3', '#color4']);
+  assert.deepEqual(colores(2).map((x) => x.startsWith('#color')), [false, true, false, false]);
+  assert.ok(colores(1021).every((x) => !x.startsWith('#color')), 'con el camión de una alimentadora se apagan las cuatro');
+});
+test('una estación dice sus reportes y hacia dónde, lo más urgente primero', () => {
+  const r = (linea: number, sentido: 0 | 1, estacion: string, tipo: Reporte['tipo'], hace = 60): Reporte => ({ linea, sentido, estacion, tipo, personas: 1, hace });
+  const s = SENTIDOS.find((x) => x.linea === 1 && x.sentido === 0)!, p = PARADAS.find((x) => x.id === '1|18 Poniente')!;
+  const x = enParada([r(1, 0, p.nombre, 'acaba'), r(1, 1, p.nombre, 'acaba', 30), r(1, 0, p.nombre, 'cerrada'), r(1, 0, 'Pestalozzi', 'cerrada'), r(2, 0, p.nombre, 'cerrada')], p);
+  assert.deepEqual(x.map((y) => [y.r.tipo, y.r.sentido]), [['cerrada', 0], ['acaba', 1], ['acaba', 0]]);
+  assert.equal(x[0].hacia, s.hacia);
+  const tres = SENTIDOS.find((y) => y.linea === 3 && y.hacia === 'CAPU')!, val = PARADAS.find((y) => y.id === `3|${tres.estaciones[1].nombre}`)!;
+  assert.ok(enParada([r(3, tres.sentido, val.nombre, 'acaba')], val)[0].hacia.includes('CAPU'));
 });
