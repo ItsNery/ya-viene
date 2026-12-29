@@ -1,3 +1,4 @@
-// Desde el 30 de diciembre de 2026: corre el ciclo Alpha-16 de Septiembre.
+// Con el ciclo Alpha-16 de Septiembre prendido, que por ahora no corre.
 import { fija } from './fecha';
 fija(Date.UTC(2026, 11, 30, 6));
+(globalThis as { probarCiclo?: boolean }).probarCiclo = true;

@@ -6,7 +6,7 @@ import { CICLO, detectar, juntar, parada, PARADAS, planear, recorte, renglones, 
 import { deTuViaje, dondeReportar, type Reporte } from '../src/tiposReporte';
 const r = (a: string, b: string) => planear(parada(a)!, parada(b)!)!, dice = (a: string, b: string) => r(a, b).map((t) => `${t.linea}/${t.sentido} ${t.sube.nombre}>${t.baja.nombre}`);
 const e = (s: Sentido, n: string) => s.estaciones.find((x) => x.nombre === n)!;
-test('ciclo: desde el 30 de diciembre reemplaza al Valsequillo-Alpha, con las mismas paradas para elegir', () => {
+test('ciclo: cuando empiece, reemplaza al Valsequillo-Alpha, con las mismas paradas para elegir', () => {
   assert.equal(CICLO, true); assert.deepEqual([...new Set(SENTIDOS.map((s) => s.linea))], [1, 2, 3, 4, 6]);
   assert.ok(sentido(5, 0), 'un viaje empezado antes se puede terminar');
   assert.ok(parada('3|Alpha') && parada('3|Prados Agua Azul') && PARADAS.every((p) => p.linea < 5));

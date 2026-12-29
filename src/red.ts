@@ -2,8 +2,10 @@
 import datos from './lineas.json';
 import { type Camion, acumular, distancia, indice, proyectar, segundosEntre, tolerancia, VEL_BASE, type Tiempos, type Estacion, type Punto, type Sentido } from './linea';
 
-/** El 30 de diciembre de 2026 el servicio Valsequillo-Alpha (5) se vuelve el ciclo Alpha-16 de Septiembre (6). Se decide al abrir la app. */
-export const yaCiclo = () => Date.now() >= Date.UTC(2026, 11, 30, 6);
+/** Cuándo el servicio Valsequillo-Alpha (5) se vuelve el ciclo Alpha-16 de Septiembre (6). Iba a ser el 30 de diciembre de 2026 y RUTA lo pospuso sin fecha: al anunciarla se pone aquí. */
+const DESDE = Infinity;
+export const yaCiclo = () => Date.now() >= DESDE || (globalThis as { probarCiclo?: boolean }).probarCiclo === true;
+/** Se decide al abrir la app. */
 export const CICLO = yaCiclo();
 export const TODOS: Sentido[] = datos.flatMap((l) => l.sentidos.map((s, i) => ({
   linea: l.id, sentido: i as 0 | 1, hacia: s.hacia, traza: s.traza as Punto[], acum: acumular(s.traza as Punto[]), estaciones: s.estaciones,

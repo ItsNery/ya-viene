@@ -1,3 +1,3 @@
-// Antes del 30 de diciembre de 2026: corre el servicio Valsequillo-Alpha.
+// Con el servicio Valsequillo-Alpha, el que corre. La fecha es posterior al 30 de diciembre de 2026, cuando se iba a quitar.
 import { fija } from './fecha';
-fija(Date.UTC(2026, 11, 28, 18));
+fija(Date.UTC(2027, 0, 15, 18));

@@ -32,7 +32,7 @@ export function Lineas({ lista, conectado, reportes }: { reportes: Reporte[]; li
         {dicen.length > 0 && <View style={{ marginBottom: 14 }}><Text style={[s.h2, { marginBottom: 12 }]}>Reportes de la gente</Text>
           {dicen.map((r) => <View key={`${r.linea}|${r.sentido}|${r.estacion}|${r.tipo}`} style={[s.sig, { flexDirection: 'column', gap: 6 }]}>
             <Text style={[s.txt, { fontWeight: '800' }]}>{dice(r.tipo)}</Text><Text style={s.suave}>{r.tipo === 'trafico' ? 'Cerca de' : 'En'} {r.estacion}, hacia {sentido(r.linea, r.sentido).hacia}. {cuantos(r)}.</Text></View>)}</View>}
-        {linea === 3 && !CICLO && <Text style={[s.txt, { marginBottom: 14 }]}>Desde el 30 de diciembre, el servicio a Alpha saldrá de 16 de Septiembre y ya no de Valsequillo.</Text>}
+        {linea === 3 && !CICLO && <Text style={[s.txt, { marginBottom: 14 }]}>RUTA pospuso el cambio del 30 de diciembre: el servicio a Alpha sigue saliendo de Valsequillo hasta nuevo aviso.</Text>}
         <Text style={s.h2}>Línea {linea} en este momento</Text>
         <MapaLinea linea={linea} lista={lista} />
       </View>
