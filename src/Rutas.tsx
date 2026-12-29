@@ -95,15 +95,17 @@ function Mapa({ r, x, lista }: { r: Ruta; x: Abierta; lista: Camion[] }) {
     return (p: Punto): [number, number] => [(p[1] * C - x0) * k + (W - w * k) / 2, (-p[0] - y0) * k + (H - h * k) / 2];
   }, [r]);
   const linea = (o: Sentido) => o.traza.map((p) => f(p).map((n) => n.toFixed(1)).join()).join(' ');
-  const marca = (i: number, t: string) => { const [a, b] = f(puntoEn(s, s.estaciones[i].metros)), der = a > W * 0.55; return (
+  // Si las dos paradas quedan casi encimadas, un letrero va arriba y el otro abajo.
+  const [[ax, ay], [bx, by]] = [x.sube, x.baja].map((i) => f(puntoEn(s, s.estaciones[i].metros))), juntas = Math.abs(ay - by) < 20 && Math.abs(ax - bx) < 70;
+  const marca = (a: number, b: number, t: string, mueve: number) => { const der = a > W * 0.55; return (
     <G key={t}><Circle cx={a} cy={b} r={8} fill={AMARILLO} stroke={c.linea(r.id)} strokeWidth={3} />
-      <Letra x={a + (der ? -14 : 14)} y={b + 5} textAnchor={der ? 'end' : 'start'} fontSize={15} fontWeight="800" fontFamily="Figtree" fill={c.tinta}>{t}</Letra></G>); };
+      <Letra x={a + (der ? -14 : 14)} y={b + 5 + (juntas ? mueve : 0)} textAnchor={der ? 'end' : 'start'} fontSize={15} fontWeight="800" fontFamily="Figtree" fill={c.tinta}>{t}</Letra></G>); };
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={`Mapa del recorrido de ${nombreRuta(r)}`} style={{ width: '100%', aspectRatio: W / H, backgroundColor: oscuro ? '#17204a' : '#eef1fc', borderRadius: 8, marginTop: 4 }}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
         {r.sentidos.filter((o) => o !== s).map((o) => <Polyline key={o.sentido} points={linea(o)} fill="none" stroke={oscuro ? '#46539a' : '#b3bde4'} strokeWidth={4} strokeLinejoin="round" />)}
         <Polyline points={linea(s)} fill="none" stroke={c.linea(r.id)} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
-        {marca(x.sube, 'Subes')}{marca(x.baja, 'Bajas')}
+        {marca(ax, ay, 'Subes', ay <= by ? -14 : 14)}{marca(bx, by, 'Bajas', ay <= by ? 14 : -14)}
         {lista.filter((v) => v.linea === s.linea && v.sentido === s.sentido).map((v) => { const [a, b] = f(puntoEn(s, v.metros)); return <G key={v.id}><Rect x={a - 14} y={b - 9} width={28} height={18} rx={5} fill={COLOR[r.id]} stroke="#fff" strokeWidth={2} /><Rect x={a - 8} y={b - 4} width={16} height={6} rx={1} fill="#fff" /></G>; })}
       </Svg>
     </View>

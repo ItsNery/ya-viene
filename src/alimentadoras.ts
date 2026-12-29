@@ -25,11 +25,14 @@ export function masCerca(s: Sentido, p: Punto) {
   s.estaciones.slice(0, -1).forEach((e, i) => { const d = distancia(p, pt(e)); if (d < mejor.d) mejor = { i, d }; });
   return mejor;
 }
-/** El sentido y la parada que más probablemente quieres: el que pasa más cerca de ti; si empatan, el que va hacia el transbordo. */
+const LEJOS = 5000;
+/** El sentido y la parada que más probablemente quieres: el que pasa más cerca de ti. Si a ese ya casi se le acaba el recorrido, el de regreso. A más de 5 km no adivina: empieza desde la primera. */
 export function propone(r: Ruta, p: Punto | null): { sentido: 0 | 1; sube: number } {
   if (!p) return { sentido: 0, sube: 0 };
-  const x = r.sentidos.map((s) => masCerca(s, p)), n = x[1] && x[1].d < x[0].d ? 1 : 0;
-  return { sentido: n, sube: x[n].i };
+  const x = r.sentidos.map((s, n) => ({ ...masCerca(s, p), n: n as 0 | 1, faltan: s.estaciones.length })).sort((a, b) => a.d - b.d), quedan = (y: (typeof x)[number]) => y.faltan - 1 - y.i;
+  if (x[0].d > LEJOS) return { sentido: 0, sube: 0 };
+  const y = x[1] && quedan(x[0]) < 4 && x[1].d <= x[0].d + 500 && quedan(x[1]) > quedan(x[0]) ? x[1] : x[0];
+  return { sentido: y.n, sube: y.i };
 }
 
 export type Paso = { s: Sentido; i: number; d: number };
