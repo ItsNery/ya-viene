@@ -26,7 +26,7 @@ Desde la parada también puedes avisar, con el megáfono de abajo: si acaba de p
 
 **Alimentadoras:** si con una llegas bastante antes, Viaje te la propone sola y tú decides si la usas o te vas solo por las líneas. Para verlas todas, en la pestaña Líneas, toca **Alimentadoras**. Salen primero las que pasan cerca de ti, y puedes buscar la tuya por colonia, calle, estación o número. Al abrir una ves en cuánto llega a tu parada, cuáles otras te sirven y su recorrido, y ahí mismo la compartes con **Ya me subí**. Si la usas diario, guárdala y te sale en Viaje. Como van entre el tráfico, el tiempo es un rango. Si algo no coincide con la calle, dilo en **¿Algo no coincide?**, hasta abajo de cada ruta.
 
-**Avisos:** si quieres, tu teléfono pregunta una vez al día si salió una versión nueva o cambió el servicio, y te lo dice con una notificación. Se prende y se apaga hasta abajo de Viaje.
+**Avisos:** si le diste permiso de notificaciones, tu teléfono pregunta una vez al día si salió una versión nueva o cambió el servicio, y te lo dice. Si no los quieres, apágalos en los ajustes de Android, en las notificaciones de la app: vienen aparte de los de tu parada.
 
 ## ¿Y mis datos?
 No vendemos tu información, y tampoco tenemos mucho que vender: la app no sabe quién eres. No pide nombre, correo ni teléfono, y no trae anuncios ni rastreadores.
@@ -43,7 +43,7 @@ Para que no digas que no te avisamos:
 - **Abuso:** para que nadie llene la app de camiones inventados, al empezar un viaje guardamos una huella de tu conexión. No es tu IP ni está ligada a tu viaje, y se borra sola unos 15 minutos después.
 - **Si vas solo compartiendo:** quien ya sepa que vas en ese camión puede ver por dónde va. Si eso te preocupa, no compartas ese viaje; la app te sirve igual para ver los demás.
 - **Reportes desde la parada:** guardamos la parada, qué reportaste y la hora, con un número al azar distinto para cada reporte. Tu celular revisa que estés cerca, pero no manda tu ubicación. También guardamos la misma huella de tu conexión, para frenar abusos. Dejan de verse en 2 horas o menos, y se borran solos pasadas 3.
-- **Versiones y avisos:** al abrir la app, y una vez al día si tienes prendidos los avisos, le pregunta a nuestro servidor cuál es la última versión y si hay cambios en el servicio. No manda la tuya ni nada de tu celular.
+- **Versiones y avisos:** al abrir la app, y una vez al día si le diste permiso de notificaciones, le pregunta a nuestro servidor cuál es la última versión y si hay cambios en el servicio. No manda la tuya ni nada de tu celular.
 - **Correcciones de alimentadoras:** solo sumamos cuántas personas marcaron cada cosa, por mes. También usan la huella de tu conexión, para frenar abusos.
 - **Paradas:** cuando no viene ningún camión, la app le pregunta al servidor hace cuánto pasó uno por tu parada. Esa consulta no se guarda en nuestra base.
 

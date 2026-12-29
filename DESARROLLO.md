@@ -95,7 +95,7 @@ select linea, sentido, parada, tipo, sum(veces) as veces from privado.correccion
 - Los transbordos salen de la cercanía entre paradas (250 m en línea recta), no de una lista oficial.
 - Quienes van en la misma línea y sentido, a menos de 150 m, cuentan como el mismo camión.
 - Después de publicar una versión en Releases, avísale a la app desde el SQL Editor: `update privado.version set numero = '0.5.0';`. Hazlo al final, para no mandar a nadie a bajar algo que todavía no está.
-- Para avisar de un cambio en el servicio: `insert into privado.aviso (titulo, texto, hasta) values ('Título corto', 'Qué cambia y desde cuándo.', now() + interval '7 days');`. Sale en Viaje y, a quien tiene prendidos los avisos, como notificación. Les llega a todos: revísalo antes.
+- Para avisar de un cambio en el servicio: `insert into privado.aviso (titulo, texto, hasta) values ('Título corto', 'Qué cambia y desde cuándo.', now() + interval '7 days');`. Sale en Viaje y, a quien dio permiso de notificaciones, como notificación. Les llega a todos: revísalo antes.
 - `RECEIVE_BOOT_COMPLETED` está bloqueado en `app.json` para que nada se prenda solo al reiniciar el teléfono. Por eso la revisión diaria se reanuda al abrir la app.
 - Los APK que se reparten van firmados siempre con la misma llave, y esa llave nunca va en el repo.
 
